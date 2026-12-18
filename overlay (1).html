@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ARCL Live Overlay</title>
+<!--
+  ARCL live scoreboard overlay (for Prism Live Studio "Web Overlay" / any browser source).
+  - Fully transparent background, only the bottom score strip is drawn (16:9).
+  - Reads the live match straight from Firestore with onSnapshot (read-only, writes nothing).
+  - Does NOT touch the main app or the database structure.
+
+  Put this file in your project's  public/  folder  ->  it is served at  /overlay.html
+  Links:
+    /overlay.html                 -> picks the match by itself:
+                                     1) a LIVE match (latest updated), else 2) a match in innings break,
+                                     else 3) today's not-yet-started match that has a playing XI,
+                                        the one with the EARLIEST time (next match waits until the
+                                        earlier one is completed / ended)
+    /overlay.html?match=MATCH_ID  -> shows one particular match (use this when many matches run together)
+    /overlay.html?pos=top         -> strip at the top instead of the bottom
+    /overlay.html?debug=1         -> shows small status / error text (for set-up only)
+-->
+<style>
+  :root {
+    --gold: #fbbf24;
+    --ink: #ffffff;
+    --muted: #94a3b8;
+    --team: #3b82f6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%;
+    background: transparent !important;   /* transparent for the stream */
+    overflow: hidden;
+    font-family: "Segoe UI", "Roboto", "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink);
+  }
+  /* everything is sized in vw so it scales with the 16:9 frame */
+  .wrap {
+    position: fixed; left: 0; right: 0; bottom: 2.4vh;
+    display: flex; flex-direction: column; align-items: center; gap: .55vw;
+    opacity: 0; transition: opacity .4s ease;
+  }
+  body.top .wrap { bottom: auto; top: 2.4vh; flex-direction: column-reverse; }
+  .wrap.on { opacity: 1; }
+
+  .chase {
+    align-self: flex-end; margin-right: 2vw;
+    display: none; align-items: center; gap: .8vw;
+    padding: .45vw 1.4vw; border-radius: 99vw;
+    background: linear-gradient(90deg, #b45309, #f59e0b);
+    color: #111827; font-weight: 800; font-size: 1.4vw; letter-spacing: .06vw;
+    box-shadow: 0 .3vw 1vw rgba(0,0,0,.45);
+  }
+  .chase.on { display: flex; }
+  .chase .free { background: #dc2626; color: #fff; padding: .1vw .7vw; border-radius: 99vw; }
+
+  .bar {
+    width: 96vw; height: 7vw;
+    display: grid; grid-template-columns: 27% 19% 25% 29%;
+    border-radius: 1.1vw; overflow: hidden;
+    background: linear-gradient(180deg, rgba(14,24,52,.97), rgba(5,9,22,.97));
+    border: .13vw solid rgba(251,191,36,.6);
+    box-shadow: 0 .6vw 2.2vw rgba(0,0,0,.55);
+  }
+  .cell { position: relative; display: flex; flex-direction: column; justify-content: center; padding: 0 1.4vw; min-width: 0; }
+  .cell + .cell::before {
+    content: ""; position: absolute; left: 0; top: 18%; bottom: 18%; width: .1vw;
+    background: linear-gradient(180deg, transparent, rgba(251,191,36,.45), transparent);
+  }
+
+  /* team */
+  .team { flex-direction: row; align-items: center; gap: 1.1vw; border-left: .55vw solid var(--team); padding-left: 1.1vw; }
+  .badge {
+    flex: none; width: 3.5vw; height: 3.5vw; border-radius: 50%;
+    display: grid; place-items: center; background: var(--team);
+    font-weight: 900; font-size: 1.25vw; letter-spacing: .03vw;
+    box-shadow: inset 0 0 0 .14vw rgba(255,255,255,.55);
+  }
+  .tname { font-weight: 900; font-size: 1.8vw; text-transform: uppercase; line-height: 1.05; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .inn { font-size: 1vw; font-weight: 700; color: var(--gold); letter-spacing: .12vw; margin-top: .25vw; text-transform: uppercase; }
+  .tbox { min-width: 0; }
+
+  /* score */
+  .score { align-items: center; text-align: center; }
+  .runs { font-weight: 900; font-size: 3.5vw; line-height: 1; font-variant-numeric: tabular-nums; }
+  .runs.flash { animation: flash .8s ease; }
+  @keyframes flash { 0% { color: var(--gold); transform: scale(1.08); } 100% { color: #fff; transform: scale(1); } }
+  .ov { margin-top: .35vw; font-size: 1.1vw; font-weight: 700; color: var(--gold); letter-spacing: .08vw; white-space: nowrap; }
+  .ov span { color: var(--muted); font-weight: 600; }
+
+  /* batsmen / bowler rows */
+  .row { display: flex; align-items: baseline; justify-content: space-between; gap: 1vw; min-width: 0; }
+  .row + .row { margin-top: .55vw; }
+  .pn { font-size: 1.55vw; font-weight: 800; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .pn.strike::before { content: "\25B6"; color: var(--gold); font-size: .95vw; margin-right: .5vw; vertical-align: .08vw; }
+  .pv { font-size: 1.7vw; font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pv small { font-size: 1.05vw; color: var(--muted); font-weight: 700; margin-left: .25vw; }
+  .lab { font-size: .85vw; font-weight: 800; letter-spacing: .2vw; color: var(--gold); margin-bottom: .45vw; }
+  .bowl .pv { color: #fff; }
+
+  /* logo (photo / emoji / short code) */
+  .badge img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+  .badge.emoji { font-size: 2vw; background: rgba(255,255,255,.1); }
+  .badge.photo { background: #fff; padding: 0; }
+
+  /* this over */
+  .over { display: flex; gap: .35vw; margin-top: .5vw; flex-wrap: nowrap; transform-origin: left center; }
+  .ball {
+    min-width: 1.85vw; height: 1.85vw; padding: 0 .4vw; border-radius: 99vw;
+    display: grid; place-items: center; font-size: 1vw; font-weight: 900;
+    background: #334155; color: #e2e8f0; white-space: nowrap; flex: none;
+  }
+  .ball.b4 { background: #2563eb; color: #fff; }
+  .ball.b6 { background: #9333ea; color: #fff; }
+  .ball.bw { background: #dc2626; color: #fff; }
+  .ball.bx { background: #b45309; color: #fff; }
+  .ball.bd { background: #1e293b; color: #94a3b8; }
+
+  /* big cards: toss + playing XI, innings break */
+  .card {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 80vw; padding: 2.2vw 2.6vw 2.4vw; border-radius: 1.6vw;
+    background: linear-gradient(180deg, rgba(14,24,52,.97), rgba(5,9,22,.97));
+    border: .15vw solid rgba(251,191,36,.65);
+    box-shadow: 0 1vw 3.5vw rgba(0,0,0,.6);
+    display: none; text-align: center;
+  }
+  .card.on { display: block; }
+  .ctitle { font-size: 1.2vw; font-weight: 800; letter-spacing: .35vw; color: var(--gold); }
+  .csub { margin-top: .8vw; font-size: 1.9vw; font-weight: 900; text-transform: uppercase; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 2.4vw; margin-top: 1.8vw; text-align: left; }
+  .col { background: rgba(255,255,255,.05); border-radius: 1vw; padding: 1.2vw 1.6vw; border-top: .35vw solid var(--c, #3b82f6); }
+  .chead { display: flex; align-items: center; gap: 1vw; margin-bottom: .9vw; }
+  .chead .badge { width: 3.2vw; height: 3.2vw; background: var(--c, #3b82f6); }
+  .chead .nm { font-size: 1.9vw; font-weight: 900; text-transform: uppercase; }
+  .plist { list-style: none; columns: 1; }
+  .plist li { font-weight: 800; text-transform: uppercase; padding: .22vw 0; border-bottom: .06vw solid rgba(255,255,255,.08); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .plist li small { color: var(--gold); font-weight: 800; margin-left: .5vw; }
+  .bigscore { font-size: 6vw; font-weight: 900; line-height: 1; margin-top: 1vw; font-variant-numeric: tabular-nums; }
+  .bigscore small { font-size: 2vw; color: var(--gold); font-weight: 800; margin-left: 1vw; }
+  .perf { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.4vw; margin-top: 1.6vw; }
+  .pbox { background: rgba(255,255,255,.06); border-radius: 1vw; padding: .9vw 1vw; }
+  .pbox .t { font-size: .85vw; letter-spacing: .2vw; color: var(--gold); font-weight: 800; }
+  .pbox .n { margin-top: .4vw; font-size: 1.5vw; font-weight: 800; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pbox .v { font-size: 2vw; font-weight: 900; }
+  .target { margin-top: 1.8vw; display: inline-block; padding: .7vw 2vw; border-radius: 99vw; background: linear-gradient(90deg, #b45309, #f59e0b); color: #111827; font-size: 1.6vw; font-weight: 900; letter-spacing: .08vw; }
+
+  #dbg { position: fixed; left: 1vw; top: 1vw; font: 600 1.1vw/1.3 monospace; color: #fca5a5; background: rgba(0,0,0,.65); padding: .4vw .8vw; border-radius: .5vw; display: none; max-width: 70vw; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div id="dbg"></div>
+<div class="wrap" id="wrap">
+  <div class="chase" id="chase"><span id="chaseTxt"></span><span class="free" id="free" style="display:none">FREE HIT</span></div>
+  <div class="bar">
+    <div class="cell team" id="teamCell">
+      <div class="badge" id="badge">--</div>
+      <div class="tbox"><div class="tname" id="tname">--</div><div class="inn" id="inn"></div></div>
+    </div>
+    <div class="cell score">
+      <div class="runs" id="runs">0-0</div>
+      <div class="ov" id="ov"></div>
+    </div>
+    <div class="cell">
+      <div class="row"><div class="pn" id="b1n">-</div><div class="pv" id="b1v"></div></div>
+      <div class="row"><div class="pn" id="b2n">-</div><div class="pv" id="b2v"></div></div>
+    </div>
+    <div class="cell bowl">
+      <div class="lab">BOWLING</div>
+      <div class="row"><div class="pn" id="bwn">-</div><div class="pv" id="bwv"></div></div>
+      <div class="over" id="over"></div>
+    </div>
+  </div>
+</div>
+
+<div class="card" id="tossCard">
+  <div class="ctitle">TOSS &amp; PLAYING XI</div>
+  <div class="csub" id="tossLine"></div>
+  <div class="cols">
+    <div class="col" id="colA"></div>
+    <div class="col" id="colB"></div>
+  </div>
+</div>
+<div class="card" id="breakCard">
+  <div class="ctitle">INNINGS BREAK</div>
+  <div class="chead" style="justify-content:center;margin:1vw 0 0"><div class="badge" id="bkBadge"></div><div class="nm" id="bkName"></div></div>
+  <div class="bigscore" id="bkScore"></div>
+  <div class="perf" id="bkPerf"></div>
+  <div class="target" id="bkTarget"></div>
+</div>
+
+<script type="module">
+// ===================== SET-UP (one time) =====================
+// Already filled in with this project's values (same as firebase-applet-config.json).
+// Optional: if a copy of firebase-applet-config.json is also in public/, that copy is used instead.
+let FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDIh0NxnvIzymOO8_EXF41rv0tG0XawQRY",
+  authDomain: "amritsar-arcl-score.firebaseapp.com",
+  projectId: "amritsar-arcl-score",
+  storageBucket: "amritsar-arcl-score.firebasestorage.app",
+  messagingSenderId: "119908519633",
+  appId: "1:119908519633:web:722f3c78f8aadd467d7ff0",
+};
+let FIRESTORE_DATABASE_ID = "(default)";   // your Firebase console shows "(default)"
+const SDK = "10.14.1";                         // Firebase web SDK version loaded from Google's CDN
+// =============================================================
+
+const $ = (id) => document.getElementById(id);
+const qs = new URLSearchParams(location.search);
+const DEBUG = qs.has("debug");
+if (qs.get("pos") === "top") document.body.classList.add("top");
+
+function dbg(msg) {
+  if (!DEBUG) return;
+  const el = $("dbg"); el.style.display = "block"; el.textContent = msg;
+}
+
+const num = (v) => (typeof v === "number" && isFinite(v) ? v : 0);
+
+function playerName(m, id, inn) {
+  if (!id) return "";
+  const st = inn && inn.battingStats && inn.battingStats[id];
+  if (st && st.playerName) return st.playerName;
+  const bw = inn && inn.bowlingStats && inn.bowlingStats[id];
+  if (bw && bw.playerName) return bw.playerName;
+  const all = [].concat((m.teamA && m.teamA.players) || [], (m.teamB && m.teamB.players) || []);
+  const p = all.find((x) => x && x.id === id);
+  return p ? p.name : "";
+}
+
+function short(name) {
+  // "Simranjit singh" -> "Simranjit S"  (keeps the strip clean for long names)
+  const parts = String(name || "").trim().split(/\s+/);
+  if (parts.length <= 1) return parts[0] || "";
+  return parts[0] + " " + parts[parts.length - 1].charAt(0);
+}
+
+function teamLook(m, teamId, fallbackName) {
+  const t = [m.teamA, m.teamB].find((x) => x && x.id === teamId) || {};
+  const nm = t.name || fallbackName || "";
+  const badge = (t.shortName || nm.replace(/[^A-Za-z]/g, "").slice(0, 3) || "--").toUpperCase().slice(0, 3);
+  return { color: t.color || "#3b82f6", badge, logoUrl: t.logoUrl || "", logoIcon: t.logoIcon || "", team: t };
+}
+
+// photo logo -> <img>, emoji logo -> emoji, else the short code. Never breaks if the photo fails to load.
+function setLogo(el, look) {
+  el.className = "badge";
+  el.textContent = "";
+  if (look.logoUrl) {
+    el.classList.add("photo");
+    const img = document.createElement("img");
+    img.alt = "";
+    img.onerror = () => { el.classList.remove("photo"); el.textContent = look.logoIcon || look.badge; };
+    img.src = look.logoUrl;
+    el.appendChild(img);
+  } else if (look.logoIcon) {
+    el.classList.add("emoji");
+    el.textContent = look.logoIcon;
+  } else {
+    el.textContent = look.badge;
+  }
+}
+
+function esc(t) { const d = document.createElement("div"); d.textContent = t == null ? "" : String(t); return d.innerHTML; }
+function ballsPlayedOf(inn) { return inn ? num(inn.oversCompleted) * 6 + num(inn.ballsInCurrentOver) + (inn.balls ? 0 : 0) : 0; }
+
+// one small round chip per delivery of the current / just-finished over
+function overChips(inn) {
+  const all = Array.isArray(inn.balls) ? inn.balls : [];
+  if (!all.length) return "";
+  const cur = num(inn.ballsInCurrentOver) > 0 ? num(inn.oversCompleted) : num(inn.oversCompleted) - 1;
+  if (cur < 0) return "";
+  const list = all.filter((b) => num(b.overNumber) === cur);
+  return list.slice(-14).map((b) => {
+    const bat = num(b.runsBat), ex = num(b.extraRuns);
+    let t = "", c = "ball";
+    if (b.isWicket) { t = "W"; c += " bw"; }
+    else if (b.extraType === "wide") { t = "Wd" + (ex - 1 > 0 ? "+" + (ex - 1) : ""); c += " bx"; }
+    else if (b.extraType === "noBall") { t = "Nb" + (bat > 0 ? "+" + bat : ""); c += " bx"; }
+    else if (b.extraType === "bye") { t = "B" + ex; c += " bx"; }
+    else if (b.extraType === "legBye") { t = "Lb" + ex; c += " bx"; }
+    else if (bat === 6 || b.isSix) { t = "6"; c += " b6"; }
+    else if (bat === 4 || b.isFour) { t = "4"; c += " b4"; }
+    else if (bat === 0) { t = "\u2022"; c += " bd"; }
+    else { t = String(bat); }
+    return '<span class="' + c + '">' + esc(t) + "</span>";
+  }).join("");
+}
+
+let lastRuns = "";
+
+// ---- Test match: lead / trail / target (same maths as the scorer screen) ----
+function testNums(m) {
+  const r1 = num(m.innings1 && m.innings1.totalRuns), r2 = num(m.innings2 && m.innings2.totalRuns), r3 = num(m.innings3 && m.innings3.totalRuns);
+  const fo = m.followOnDecision === "enforce_follow_on";
+  const leaderTotal = (fo ? r2 : r1) + r3;
+  const target = leaderTotal - (fo ? r1 : r2) + 1;
+  return { r1, r2, r3, fo, target };
+}
+function inn1Name(m) { return (m.innings1 && m.innings1.teamName) || ""; }
+function inn2Name(m) { return (m.innings2 && m.innings2.teamName) || ""; }
+function leadTrail(name, diff) {
+  const nm = String(name || "").toUpperCase();
+  if (diff < 0) return nm + " TRAIL BY " + Math.abs(diff) + " RUNS";
+  if (diff > 0) return nm + " LEAD BY " + diff + " RUNS";
+  return "SCORES LEVEL";
+}
+
+function nameOfPlayer(m, id) {
+  const all = [].concat((m.teamA && m.teamA.players) || [], (m.teamB && m.teamB.players) || []);
+  const p = all.find((x) => x && x.id === id);
+  return p ? p.name : "";
+}
+
+// ---- toss + playing XI card (works for any squad size: 5, 8, 11 ...) ----
+function renderToss(m) {
+  const winner = [m.teamA, m.teamB].find((t) => t && t.id === m.tossWinnerTeamId);
+  const dec = m.tossDecision === "bowl" ? "BOWL" : "BAT";
+  $("tossLine").textContent = winner ? winner.name + " WON THE TOSS AND CHOSE TO " + dec : "";
+  const fill = (colId, team, ids, capId, keepId) => {
+    const col = $(colId);
+    const list = (ids || []).map((id) => ({ id, name: nameOfPlayer(m, id) })).filter((p) => p.name);
+    const n = Math.max(list.length, 1);
+    const fs = n <= 6 ? 1.9 : n <= 9 ? 1.65 : 1.4;       // bigger text for smaller squads
+    const look = teamLook(m, team && team.id, team && team.name);
+    col.style.setProperty("--c", look.color);
+    col.innerHTML = '<div class="chead"><div class="badge"></div><div class="nm">' + esc((team && team.name) || "") + "</div></div>";
+    setLogo(col.querySelector(".badge"), look);
+    col.querySelector(".badge").style.background = look.logoUrl ? "#fff" : look.color;
+    const ul = document.createElement("ul"); ul.className = "plist"; ul.style.fontSize = fs + "vw";
+    list.forEach((p) => {
+      const li = document.createElement("li");
+      li.textContent = p.name;
+      const tags = [p.id === capId ? "C" : "", p.id === keepId ? "WK" : ""].filter(Boolean).join(" ");
+      if (tags) { const sm = document.createElement("small"); sm.textContent = "(" + tags + ")"; li.appendChild(sm); }
+      ul.appendChild(li);
+    });
+    col.appendChild(ul);
+  };
+  fill("colA", m.teamA, m.playingSquadA, m.captainA, m.keeperA);
+  fill("colB", m.teamB, m.playingSquadB, m.captainB, m.keeperB);
+}
+
+// ---- innings break card ----
+function renderBreak(m, isTest, n, bpo, maxOv) {
+  let k = n;
+  const cur = m["innings" + n];
+  if (n > 1 && (!cur || ballsPlayedOf(cur) === 0)) k = n - 1;   // next innings not started yet
+  const inn = m["innings" + k];
+  if (!inn) return false;
+  const look = teamLook(m, inn.teamId, inn.teamName);
+  setLogo($("bkBadge"), look);
+  $("bkBadge").style.background = look.logoUrl ? "#fff" : look.color;
+  $("bkName").textContent = inn.teamName || look.badge;
+  $("bkScore").innerHTML = esc(num(inn.totalRuns) + "-" + num(inn.totalWickets)) + "<small>" + esc(num(inn.oversCompleted) + "." + num(inn.ballsInCurrentOver) + " OV") + "</small>";
+  const bats = Object.values(inn.battingStats || {}).sort((a, b) => num(b.runs) - num(a.runs)).slice(0, 2);
+  const bowl = Object.values(inn.bowlingStats || {}).sort((a, b) => num(b.wickets) - num(a.wickets) || num(a.runs) - num(b.runs))[0];
+  const box = (t, nm, v) => '<div class="pbox"><div class="t">' + t + '</div><div class="n">' + esc(short(nm)) + '</div><div class="v">' + v + "</div></div>";
+  let html = "";
+  bats.forEach((b, i) => { html += box(i === 0 ? "TOP BATTER" : "2ND BATTER", b.playerName, esc(num(b.runs) + " (" + num(b.balls) + ")")); });
+  while (bats.length < 2 && html.split("pbox").length < 3) { html += '<div class="pbox"></div>'; bats.push({}); }
+  if (bowl) html += box("TOP BOWLER", bowl.playerName, esc(num(bowl.wickets) + "-" + num(bowl.runs)));
+  $("bkPerf").innerHTML = html;
+  const tg = $("bkTarget");
+  if (!isTest && k === 1) {
+    const target = num(inn.totalRuns) + 1;
+    const other = [m.teamA, m.teamB].find((t) => t && t.id !== inn.teamId);
+    tg.textContent = ((other && other.name) || "CHASING TEAM").toUpperCase() + " NEED " + target + " RUNS" + (maxOv ? " FROM " + maxOv * bpo + " BALLS" : "");
+    tg.style.display = "inline-block";
+  } else if (isTest && k === 2) {
+    const t = testNums(m);
+    tg.textContent = t.r1 === t.r2 ? "SCORES LEVEL" : (t.r1 > t.r2 ? inn1Name(m) : inn2Name(m)).toUpperCase() + " LEAD BY " + Math.abs(t.r1 - t.r2) + " RUNS";
+    tg.style.display = "inline-block";
+  } else if (isTest && k === 3) {
+    const t = testNums(m);
+    const other = [m.teamA, m.teamB].find((x) => x && x.id !== inn.teamId);
+    tg.textContent = ((other && other.name) || "CHASING TEAM").toUpperCase() + " NEED " + t.target + " RUNS TO WIN";
+    tg.style.display = "inline-block";
+  } else { tg.style.display = "none"; }
+  return true;
+}
+
+function render(m) {
+  const wrap = $("wrap");
+  const tossCard = $("tossCard"), breakCard = $("breakCard");
+  tossCard.classList.remove("on"); breakCard.classList.remove("on");
+  if (!m) { wrap.classList.remove("on"); return; }
+
+  const isTest = (m.matchFormat === "test") || (m.settings && m.settings.matchFormat === "test");
+  const n = [1, 2, 3, 4].includes(m.currentInningsNumber) ? m.currentInningsNumber : 1;
+  const inn = m["innings" + n] || m.innings1;
+  const bpo = num(m.settings && m.settings.ballsPerOver) || 6;
+  const maxOv = num(m.totalOvers) || num(m.settings && m.settings.maxOvers);
+  if (!inn) { wrap.classList.remove("on"); return; }
+
+  // 1) before the first ball: toss + playing XI
+  const noBallYet = n === 1 && ballsPlayedOf(inn) === 0 && num(inn.totalRuns) === 0;
+  if (m.status === "setup" || (m.status === "live" && noBallYet)) {
+    if ((m.playingSquadA || []).length || (m.playingSquadB || []).length) {
+      renderToss(m); tossCard.classList.add("on"); wrap.classList.remove("on"); return;
+    }
+  }
+  // 2) innings break
+  if (m.status === "innings_break") {
+    if (renderBreak(m, isTest, n, bpo, maxOv)) { breakCard.classList.add("on"); wrap.classList.remove("on"); return; }
+  }
+
+  // 3) live strip
+  const look = teamLook(m, inn.teamId, inn.teamName);
+  document.documentElement.style.setProperty("--team", look.color);
+  setLogo($("badge"), look);
+  $("tname").textContent = inn.teamName || look.badge;
+  const ord = ["1ST", "2ND", "3RD", "4TH"][n - 1];
+  const foTag = isTest && m.followOnDecision === "enforce_follow_on" && n >= 3 ? " · FOLLOW-ON" : "";
+  $("inn").textContent = isTest ? (foTag ? ord + " INNINGS" + foTag : ord + " INNINGS · TEST") : ord + " INNINGS";
+
+  const runs = num(inn.totalRuns), wk = num(inn.totalWickets);
+  const ovC = num(inn.oversCompleted), balls = num(inn.ballsInCurrentOver);
+  const runsTxt = runs + "-" + wk;
+  const rEl = $("runs");
+  rEl.textContent = runsTxt;
+  if (lastRuns && lastRuns !== runsTxt) { rEl.classList.remove("flash"); void rEl.offsetWidth; rEl.classList.add("flash"); }
+  lastRuns = runsTxt;
+  const played = ovC * bpo + balls;
+  const crr = played > 0 ? ((runs * bpo) / played).toFixed(2) : "0.00";
+  $("ov").innerHTML = ovC + "." + balls + (maxOv ? " <span>/ " + maxOv + " OV</span>" : " <span>OV</span>") + " &nbsp;<span>CRR</span> " + crr;
+
+  // target / chase line (limited overs: 2nd innings. Test: lead/trail in 2nd & 3rd, chase in 4th)
+  let target = 0, info = "";
+  if (!isTest && n === 2) target = num(m.targetRuns) || num(m.innings1 && m.innings1.totalRuns) + 1;
+  if (isTest) {
+    const t = testNums(m);
+    if (n === 2) info = leadTrail(inn.teamName, runs - t.r1);
+    else if (n === 3) info = leadTrail(inn.teamName, (t.fo ? t.r2 : t.r1) + runs - (t.fo ? t.r1 : t.r2));
+    else if (n === 4) target = num(m.targetRuns) || t.target;
+  }
+  const chase = $("chase");
+  $("free").style.display = m.isFreeHit ? "inline-block" : "none";
+  if (target > 0) {
+    const need = target - runs;
+    let t = "TARGET " + target;
+    if (need > 0) {
+      t += "  \u00b7  NEED " + need;
+      if (maxOv) {
+        const left = Math.max(0, maxOv * bpo - played);
+        t += " OFF " + left + " BALLS";
+        if (left > 0) t += "  \u00b7  RRR " + ((need * bpo) / left).toFixed(2);
+      } else { t += " RUNS"; }
+    } else { t += "  \u00b7  TARGET REACHED"; }
+    $("chaseTxt").textContent = t;
+    chase.classList.add("on");
+  } else if (info) {
+    $("chaseTxt").textContent = info; chase.classList.add("on");
+  } else if (m.isFreeHit) {
+    $("chaseTxt").textContent = ""; chase.classList.add("on");
+  } else { chase.classList.remove("on"); }
+
+  // batsmen
+  const bat = (id, nameEl, valEl, strike) => {
+    const nm = short(playerName(m, id, inn));
+    if (!id || !nm) { nameEl.textContent = "-"; nameEl.className = "pn"; valEl.innerHTML = ""; return; }
+    const s = (inn.battingStats && inn.battingStats[id]) || {};
+    nameEl.textContent = nm;
+    nameEl.className = "pn" + (strike ? " strike" : "");
+    valEl.innerHTML = num(s.runs) + "<small>(" + num(s.balls) + ")</small>";
+  };
+  bat(m.currentStrikerId, $("b1n"), $("b1v"), true);
+  bat(m.currentNonStrikerId, $("b2n"), $("b2v"), false);
+
+  // bowler + this over
+  const bid = m.currentBowlerId;
+  const bnm = short(playerName(m, bid, inn));
+  const b = (inn.bowlingStats && inn.bowlingStats[bid]) || null;
+  if (!bid || !bnm) { $("bwn").textContent = "-"; $("bwv").innerHTML = ""; }
+  else {
+    $("bwn").textContent = bnm;
+    const o = b ? num(b.overs) + "." + num(b.balls) : "0.0";
+    $("bwv").innerHTML = (b ? num(b.wickets) : 0) + "-" + (b ? num(b.runs) : 0) + "<small>(" + o + ")</small>";
+  }
+  const ovEl = $("over");
+  ovEl.style.transform = "none";
+  ovEl.innerHTML = overChips(inn);
+  const cw = ovEl.clientWidth, sw = ovEl.scrollWidth;
+  if (cw > 0 && sw > cw) ovEl.style.transform = "scale(" + (cw / sw).toFixed(3) + ")";
+
+  wrap.classList.add("on");
+}
+window.__renderOverlay = render;   // handy for testing in the browser console
+
+function todayStr() {
+  const d = new Date(), p = (x) => String(x).padStart(2, "0");
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+}
+function hasSquad(m) { return ((m.playingSquadA || []).length + (m.playingSquadB || []).length) > 0; }
+// 1) live  2) innings break  3) today's not-started match with a playing XI, EARLIEST time first
+function pickMatch(list) {
+  const byUpdated = (a, b) => num(b.updatedAt) - num(a.updatedAt);
+  const live = list.filter((m) => m.status === "live").sort(byUpdated);
+  if (live.length) return live[0];
+  const brk = list.filter((m) => m.status === "innings_break").sort(byUpdated);
+  if (brk.length) return brk[0];
+  const day = todayStr();
+  const next = list
+    .filter((m) => m.status === "setup" && hasSquad(m) && String(m.date || "").slice(0, 10) === day)
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  return next[0] || null;
+}
+
+async function loadConfigFile() {
+  try {
+    const r = await fetch(new URL("firebase-applet-config.json", location.href), { cache: "no-store" });
+    if (!r.ok) return;
+    const j = await r.json();            // if the site answers with a web page instead, this throws and we ignore it
+    if (!j || !j.apiKey || !j.projectId) return;
+    FIREBASE_CONFIG = {
+      apiKey: j.apiKey, authDomain: j.authDomain, projectId: j.projectId,
+      storageBucket: j.storageBucket, messagingSenderId: j.messagingSenderId, appId: j.appId,
+    };
+    if (j.firestoreDatabaseId) FIRESTORE_DATABASE_ID = j.firestoreDatabaseId;
+  } catch (e) { /* no file: use the values written above */ }
+}
+
+async function start() {
+  await loadConfigFile();
+  if (!FIREBASE_CONFIG.apiKey || FIREBASE_CONFIG.apiKey.startsWith("PASTE")) {
+    dbg("overlay.html: config missing. Put firebase-applet-config.json in the public/ folder (same place as overlay.html).");
+    return;
+  }
+  try {
+    const base = "https://www.gstatic.com/firebasejs/" + SDK + "/";
+    const { initializeApp } = await import(base + "firebase-app.js");
+    const fs = await import(base + "firebase-firestore.js");
+    const app = initializeApp(FIREBASE_CONFIG, "arcl-overlay");
+    const db = FIRESTORE_DATABASE_ID && FIRESTORE_DATABASE_ID !== "(default)"
+      ? fs.getFirestore(app, FIRESTORE_DATABASE_ID) : fs.getFirestore(app);
+
+    const onErr = (e) => { dbg("Firestore error: " + (e && (e.code || e.message) || e)); };
+    const wanted = qs.get("match");
+    if (wanted) {
+      fs.onSnapshot(fs.doc(db, "matches", wanted), (snap) => {
+        render(snap.exists() ? snap.data() : null);
+        dbg(snap.exists() ? "" : "match not found: " + wanted);
+      }, onErr);
+    } else {
+      const q = fs.query(fs.collection(db, "matches"), fs.where("status", "in", ["live", "innings_break", "setup"]));
+      fs.onSnapshot(q, (snap) => {
+        const list = [];
+        snap.forEach((d) => list.push(d.data()));
+        render(pickMatch(list));
+        dbg(list.length ? "" : "no live match right now (waiting)");
+      }, onErr);
+    }
+  } catch (e) {
+    dbg("Could not start: " + (e && e.message || e));
+  }
+}
+
+// ?demo=live | chase | toss | break  -> shows made-up data (no Firebase), to check the look inside Prism
+const DEMO = qs.get("demo");
+if (DEMO) {
+  const mk = (id, name, sn, color, names) => ({ id, name, shortName: sn, color, players: names.map((n, i) => ({ id: id + i, name: n })) });
+  const A = mk("tA", "Vicky Hunters", "VH", "#f59e0b", ["Vicky Sharma", "Simranjit Singh", "Lucky Kumar", "Manmeet Singh", "Jaideep Singh", "Prince Verma", "Tejas Rana", "Samrath Gill", "Gurpreet Singh", "Noor Khan", "Sajan Lal"]);
+  const B = mk("tB", "Sajan Lion", "SL", "#8b5cf6", ["Sajan Lal", "Karanveer Singh", "Rajveer Singh", "Inder Pal", "Harman Preet", "Dev Raj", "Amar Jeet", "Navdeep Singh", "Ranjit Singh", "Mohit Sharma", "Ankit Rai"]);
+  const balls = (over, arr) => arr.map((a, i) => ({ overNumber: over, runsBat: a.r || 0, extraRuns: a.e || 0, extraType: a.x || "none", isWicket: !!a.w, isFour: a.r === 4, isSix: a.r === 6, id: "b" + over + i }));
+  const bat1 = { [A.id + "1"]: { playerName: "Simranjit Singh", runs: 34, balls: 36 }, [A.id + "2"]: { playerName: "Lucky Kumar", runs: 16, balls: 6 }, [A.id + "0"]: { playerName: "Vicky Sharma", runs: 21, balls: 15 } };
+  const bowl1 = { [B.id + "1"]: { playerName: "Karanveer Singh", overs: 2, balls: 3, runs: 18, wickets: 3 }, [B.id + "2"]: { playerName: "Rajveer Singh", overs: 2, balls: 0, runs: 11, wickets: 1 } };
+  const base = { id: "demo", teamA: A, teamB: B, settings: { ballsPerOver: 6, maxOvers: 15 }, totalOvers: 15, status: "live", currentInningsNumber: 1,
+    tossWinnerTeamId: "tA", tossDecision: "bat", playingSquadA: A.players.slice(0, 8).map((p) => p.id), playingSquadB: B.players.slice(0, 8).map((p) => p.id),
+    captainA: A.id + "0", keeperA: A.id + "2", captainB: B.id + "0", keeperB: B.id + "3",
+    currentStrikerId: A.id + "1", currentNonStrikerId: A.id + "2", currentBowlerId: B.id + "1", isFreeHit: false };
+  const live = Object.assign({}, base, { innings1: { teamId: "tA", teamName: A.name, totalRuns: 82, totalWickets: 5, oversCompleted: 9, ballsInCurrentOver: 4,
+    battingStats: bat1, bowlingStats: bowl1, balls: balls(9, [{ r: 0 }, { r: 1 }, { x: "wide", e: 1 }, { r: 4 }]) } });
+  const chase = Object.assign({}, base, { currentInningsNumber: 2, currentStrikerId: B.id + "3", currentNonStrikerId: B.id + "2", currentBowlerId: A.id + "2",
+    innings1: { teamId: "tA", teamName: A.name, totalRuns: 127, totalWickets: 3, oversCompleted: 15, ballsInCurrentOver: 0, battingStats: bat1, bowlingStats: bowl1, balls: [] },
+    innings2: { teamId: "tB", teamName: B.name, totalRuns: 71, totalWickets: 2, oversCompleted: 8, ballsInCurrentOver: 2,
+      battingStats: { [B.id + "3"]: { playerName: "Inder Pal", runs: 28, balls: 19 }, [B.id + "2"]: { playerName: "Rajveer Singh", runs: 9, balls: 8 } },
+      bowlingStats: { [A.id + "2"]: { playerName: "Lucky Kumar", overs: 1, balls: 2, runs: 14, wickets: 0 } },
+      balls: balls(8, [{ r: 6 }, { r: 0 }]) } });
+  const brk = Object.assign({}, base, { status: "innings_break", innings1: { teamId: "tA", teamName: A.name, totalRuns: 127, totalWickets: 3, oversCompleted: 15, ballsInCurrentOver: 0, battingStats: bat1, bowlingStats: bowl1, balls: [] } });
+  const toss = Object.assign({}, base, { status: "setup", innings1: { teamId: "tA", teamName: A.name, totalRuns: 0, totalWickets: 0, oversCompleted: 0, ballsInCurrentOver: 0, battingStats: {}, bowlingStats: {}, balls: [] } });
+  const t2 = Object.assign({}, base, { matchFormat: "test", currentInningsNumber: 2, currentStrikerId: B.id + "3", currentNonStrikerId: B.id + "2", currentBowlerId: A.id + "2",
+    innings1: Object.assign({}, live.innings1, { oversCompleted: 15, ballsInCurrentOver: 0, totalRuns: 127, totalWickets: 3, balls: [] }),
+    innings2: Object.assign({}, chase.innings2, { totalRuns: 88 }) });
+  const t3 = Object.assign({}, t2, { currentInningsNumber: 3, followOnDecision: "enforce_follow_on", currentStrikerId: B.id + "3", currentBowlerId: A.id + "2",
+    innings2: Object.assign({}, t2.innings2, { totalRuns: 90, totalWickets: 10, oversCompleted: 14, ballsInCurrentOver: 2, balls: [] }),
+    innings3: Object.assign({}, chase.innings2, { totalRuns: 60, totalWickets: 1, oversCompleted: 6, ballsInCurrentOver: 3, balls: balls(6, [{ r: 1 }, { r: 4 }, { r: 0 }]) }) });
+  const t4 = Object.assign({}, t2, { currentInningsNumber: 4, currentStrikerId: A.id + "1", currentNonStrikerId: A.id + "2", currentBowlerId: B.id + "1",
+    innings2: Object.assign({}, t2.innings2, { totalRuns: 100, totalWickets: 10, oversCompleted: 14, ballsInCurrentOver: 0, balls: [] }),
+    innings3: { teamId: "tA", teamName: A.name, totalRuns: 140, totalWickets: 4, oversCompleted: 15, ballsInCurrentOver: 0, battingStats: {}, bowlingStats: {}, balls: [] },
+    innings4: Object.assign({}, live.innings1, { totalRuns: 60, totalWickets: 3, oversCompleted: 8, ballsInCurrentOver: 0, balls: balls(7, [{ r: 1 }, { r: 0 }, { x: "wide", e: 1 }, { x: "wide", e: 1 }, { x: "wide", e: 1 }, { r: 4 }, { x: "noBall", e: 1, r: 2 }, { r: 6 }, { w: true }, { x: "wide", e: 1 }, { r: 1 }, { r: 0 }]) }) });
+  const toss5 = Object.assign({}, toss, { playingSquadA: A.players.slice(0, 5).map((p) => p.id), playingSquadB: B.players.slice(0, 5).map((p) => p.id) });
+  const toss11 = Object.assign({}, toss, { playingSquadA: A.players.slice(0, 11).map((p) => p.id), playingSquadB: B.players.slice(0, 11).map((p) => p.id) });
+  const brk2 = Object.assign({}, t2, { status: "innings_break", currentInningsNumber: 3, innings2: Object.assign({}, t2.innings2, { totalRuns: 100, totalWickets: 10 }) });
+  const pick = { live, chase, toss, break: brk, test2: t2, test3: t3, test4: t4, toss5, toss11, testbreak: brk2 }[DEMO];
+  if (pick) { window.addEventListener("load", () => render(pick)); }
+} else {
+  start();
+}
+</script>
+</body>
+</html>
