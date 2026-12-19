@@ -20,6 +20,14 @@
     /overlay.html?match=MATCH_ID  -> shows one particular match (use this when many matches run together)
     /overlay.html?pos=top         -> strip at the top instead of the bottom
     /overlay.html?debug=1         -> shows small status / error text (for set-up only)
+    /overlay.html?notossanim=1    -> turns the coin-toss animation off
+    /overlay.html?noevents=1      -> turns off FOUR / SIX / WICKET banners and the milestone / over cards
+    /overlay.html?logo=URL        -> your logo in the top-left corner   (&sponsor=URL -> top-right corner)
+    /overlay.html?show=result     -> SEPARATE result screen: always the most recently finished match, even while another match is live
+                                     (add it as its own source in Prism, and switch to it when a match ends)
+    /overlay.html?noresult=1      -> main link only: never shows the result card (next match / live only)
+    Preview (made-up data): ?demo=evfour | evsix | evwkt | evfifty | evhaul | evnew | evover | result
+    /overlay.html?demo=toss | tossB  -> preview the coin toss (made-up data, no Firebase)
 -->
 <style>
   :root {
@@ -40,13 +48,24 @@
   .wrap {
     position: fixed; left: 0; right: 0; bottom: 2.4vh;
     display: flex; flex-direction: column; align-items: center; gap: .55vw;
-    opacity: 0; transition: opacity .4s ease;
+    opacity: 0; transform: translateY(5vw);
+    transition: opacity .45s ease, transform .6s cubic-bezier(.2,.9,.3,1);
   }
-  body.top .wrap { bottom: auto; top: 2.4vh; flex-direction: column-reverse; }
-  .wrap.on { opacity: 1; }
+  body.top .wrap { bottom: auto; top: 2.4vh; flex-direction: column-reverse; transform: translateY(-5vw); }
+  .wrap.on, body.top .wrap.on { opacity: 1; transform: none; }
+
+  .pills { width: 96vw; display: flex; justify-content: space-between; align-items: flex-end; }
+  .pship {
+    display: none; margin-left: 2vw; padding: .45vw 1.3vw; border-radius: 99vw;
+    background: rgba(14,24,52,.96); border: .1vw solid rgba(251,191,36,.6);
+    font-weight: 800; font-size: 1.3vw; letter-spacing: .06vw; text-transform: uppercase;
+    box-shadow: 0 .3vw 1vw rgba(0,0,0,.45);
+  }
+  .pship.on { display: block; }
+  .pship b { color: var(--gold); font-weight: 900; }
 
   .chase {
-    align-self: flex-end; margin-right: 2vw;
+    align-self: flex-end; margin-right: 2vw; margin-left: auto;
     display: none; align-items: center; gap: .8vw;
     padding: .45vw 1.4vw; border-radius: 99vw;
     background: linear-gradient(90deg, #b45309, #f59e0b);
@@ -86,7 +105,7 @@
   .score { align-items: center; text-align: center; }
   .runs { font-weight: 900; font-size: 3.5vw; line-height: 1; font-variant-numeric: tabular-nums; }
   .runs.flash { animation: flash .8s ease; }
-  @keyframes flash { 0% { color: var(--gold); transform: scale(1.08); } 100% { color: #fff; transform: scale(1); } }
+  @keyframes flash { 0% { color: var(--gold); transform: translateY(.9vw) scale(1.1); opacity: .15; } 60% { opacity: 1; } 100% { color: #fff; transform: none; opacity: 1; } }
   .ov { margin-top: .35vw; font-size: 1.1vw; font-weight: 700; color: var(--gold); letter-spacing: .08vw; white-space: nowrap; }
   .ov span { color: var(--muted); font-weight: 600; }
 
@@ -147,13 +166,116 @@
   .pbox .v { font-size: 2vw; font-weight: 900; }
   .target { margin-top: 1.8vw; display: inline-block; padding: .7vw 2vw; border-radius: 99vw; background: linear-gradient(90deg, #b45309, #f59e0b); color: #111827; font-size: 1.6vw; font-weight: 900; letter-spacing: .08vw; }
 
+  /* ================= COIN TOSS SCENE ================= */
+  .tossScene {
+    position: fixed; inset: 0; z-index: 20;
+    visibility: hidden; opacity: 0; transition: opacity .5s ease, visibility 0s linear .5s;
+    background: radial-gradient(ellipse at 50% 58%, rgba(8,14,34,.86) 0%, rgba(3,6,16,.93) 70%);
+    perspective: 70vw;
+  }
+  .tossScene.show { visibility: visible; opacity: 1; transition: opacity .5s ease; }
+  .tsTop { position: absolute; top: 7vh; left: 0; right: 0; text-align: center; }
+  .tsKicker { font-size: 1.5vw; font-weight: 800; letter-spacing: .6vw; color: var(--gold); }
+  .tsKicker::before, .tsKicker::after { content: ""; display: inline-block; width: 6vw; height: .12vw; background: linear-gradient(90deg, transparent, var(--gold)); vertical-align: middle; margin: 0 1.4vw; }
+  .tsKicker::after { transform: scaleX(-1); }
+  .tsWait { margin-top: 1vw; font-size: 2.2vw; font-weight: 900; letter-spacing: .2vw; text-transform: uppercase; }
+  .tsWait .vs { color: var(--gold); margin: 0 1.2vw; font-size: 1.5vw; }
+  .tsResult { opacity: 0; transform: translateY(1.5vw) scale(.92); transition: opacity .6s ease, transform .6s cubic-bezier(.2,1.2,.3,1); }
+  .tossScene.landed .tsResult { opacity: 1; transform: none; }
+  .tossScene.landed .tsWait { display: none; }
+  .tsResult { display: none; }
+  .tossScene.landed .tsResult { display: block; }
+  .tsWin { margin-top: 1vw; font-size: 4.6vw; font-weight: 900; line-height: 1.05; text-transform: uppercase; text-shadow: 0 .3vw 1.6vw rgba(0,0,0,.7); }
+  .tsWin span { color: var(--gold); }
+  .tsDec { display: inline-block; margin-top: 1.2vw; padding: .6vw 2.4vw; border-radius: 99vw; background: linear-gradient(90deg, #b45309, #f59e0b); color: #111827; font-size: 1.8vw; font-weight: 900; letter-spacing: .15vw; text-transform: uppercase; box-shadow: 0 .4vw 1.4vw rgba(0,0,0,.5); }
+
+  .tsStage { position: absolute; left: 50%; top: 66%; width: 0; height: 0; }
+  .coinArc { position: absolute; left: -6.5vw; top: -6.5vw; width: 13vw; height: 13vw; }
+  .coinArc.fly { animation: tsArc 3.4s cubic-bezier(.35,.0,.65,1) both; }
+  @keyframes tsArc {
+    0%   { transform: translateY(0) scale(1); }
+    42%  { transform: translateY(-17vw) scale(1.55); }
+    82%  { transform: translateY(0) scale(1); }
+    90%  { transform: translateY(-1.6vw) scale(1.04); }
+    100% { transform: translateY(0) scale(1); }
+  }
+  .coin { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
+  .face {
+    position: absolute; inset: 0; border-radius: 50%; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    padding: .9vw; display: grid; place-items: center;
+    background: conic-gradient(from 30deg, #fde68a, #b45309, #fde68a, #92400e, #fde68a);
+    box-shadow: 0 0 0 .22vw #78350f, inset 0 0 1.4vw rgba(0,0,0,.45);
+  }
+  .face.back { transform: rotateX(180deg); }
+  .face .inner { width: 100%; height: 100%; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 .3vw rgba(255,255,255,.55), inset 0 0 1.6vw rgba(0,0,0,.4); overflow: hidden; }
+  .face .badge { width: 100%; height: 100%; font-size: 3.6vw; box-shadow: none; }
+  .face .badge.emoji { font-size: 5.4vw; }
+  .coinGlow { position: absolute; left: -9vw; top: -9vw; width: 18vw; height: 18vw; border-radius: 50%; opacity: 0; background: radial-gradient(circle, rgba(251,191,36,.55), transparent 65%); transition: opacity .6s ease; }
+  .tossScene.landed .coinGlow { opacity: 1; }
+  .tsShadow { position: absolute; left: -6vw; top: 7.2vw; width: 12vw; height: 2vw; border-radius: 50%; background: radial-gradient(ellipse, rgba(0,0,0,.6), transparent 70%); }
+  .tsShadow.fly { animation: tsShadow 3.4s cubic-bezier(.35,.0,.65,1) both; }
+  @keyframes tsShadow { 0% { transform: scale(1); opacity: .9; } 42% { transform: scale(.45); opacity: .35; } 82% { transform: scale(1); opacity: .9; } 100% { transform: scale(1); opacity: .9; } }
+
+  /* ================= LIVE EVENTS (FOUR / SIX / WICKET banners, cards) ================= */
+  #evLayer { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+  .evBig { position: absolute; left: 50%; top: 36%; transform: translate(-50%, -50%); text-align: center; animation: evPop .55s cubic-bezier(.2,1.4,.3,1) both; }
+  .evBig.out { animation: evOut .45s ease forwards; }
+  .evBig.four { --ec: #2563eb; } .evBig.six { --ec: #9333ea; } .evBig.wicket { --ec: #dc2626; }
+  .evBand { display: inline-block; padding: .2vw 6vw; background: linear-gradient(90deg, transparent, var(--ec) 22%, var(--ec) 78%, transparent); }
+  .evWord { font-size: 10vw; font-weight: 900; font-style: italic; letter-spacing: .4vw; line-height: 1.05; color: #fff; text-shadow: 0 .5vw 0 rgba(0,0,0,.35), 0 0 3vw rgba(0,0,0,.5); }
+  .evSub { margin-top: 1.1vw; display: inline-block; padding: .6vw 2.2vw; border-radius: 99vw; background: rgba(5,9,22,.94); border: .14vw solid var(--ec); font-size: 1.9vw; font-weight: 800; text-transform: uppercase; letter-spacing: .06vw; }
+  .evSub b { color: var(--gold); font-weight: 900; margin-left: .6vw; }
+  .evSub i { font-style: normal; color: var(--muted); margin-left: .8vw; }
+  @keyframes evPop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.3); } 100% { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+  @keyframes evOut { to { opacity: 0; transform: translate(-50%, -50%) scale(1.15); } }
+
+  .evCard {
+    position: absolute; left: 50%; bottom: calc(2.4vh + 11.4vw); width: 66vw; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 1.6vw; padding: 1vw 1.8vw 1vw 1vw; border-radius: 1.2vw;
+    background: linear-gradient(180deg, rgba(14,24,52,.98), rgba(5,9,22,.98));
+    border: .13vw solid rgba(251,191,36,.7); box-shadow: 0 .6vw 2vw rgba(0,0,0,.55);
+    animation: cardIn .5s cubic-bezier(.2,.9,.3,1) both;
+  }
+  body.top .evCard { bottom: auto; top: calc(2.4vh + 11.4vw); }
+  .evCard.out { animation: cardOut .45s ease forwards; }
+  @keyframes cardIn { 0% { opacity: 0; transform: translate(-50%, 3vw); } 100% { opacity: 1; transform: translate(-50%, 0); } }
+  @keyframes cardOut { to { opacity: 0; transform: translate(-50%, 2vw); } }
+  .evTag { flex: none; padding: .8vw 1.5vw; border-radius: .8vw; background: linear-gradient(90deg, #b45309, #f59e0b); color: #111827; font-weight: 900; font-size: 1.5vw; letter-spacing: .1vw; text-transform: uppercase; white-space: nowrap; }
+  .evTag.red { background: linear-gradient(90deg, #991b1b, #dc2626); color: #fff; }
+  .evTag.blue { background: linear-gradient(90deg, #1d4ed8, #3b82f6); color: #fff; }
+  .evMain { flex: 1; min-width: 0; }
+  .evT { font-size: 2.3vw; font-weight: 900; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .evL { margin-top: .2vw; font-size: 1.3vw; font-weight: 700; color: var(--muted); letter-spacing: .06vw; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .evR { flex: none; text-align: right; }
+  .evR .big { font-size: 2.8vw; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+  .evR .big small { font-size: 1.2vw; color: var(--gold); margin-left: .4vw; }
+  .evR .over { margin-top: .5vw; justify-content: flex-end; }
+
+  /* ================= MATCH RESULT CARD ================= */
+  .resWin { font-size: 3.8vw; line-height: 1.1; margin-top: 1vw; }
+  .resWin span { color: var(--gold); }
+  .col.loser { opacity: .72; }
+  .col .bigscore { font-size: 4.6vw; margin-top: .3vw; }
+  .col .bigscore small { font-size: 1.5vw; }
+
+  /* ================= CORNER LOGOS (?logo= / ?sponsor=) ================= */
+  .corner { position: fixed; top: 2.2vw; max-height: 5.5vw; max-width: 14vw; object-fit: contain; display: none; filter: drop-shadow(0 .3vw .8vw rgba(0,0,0,.6)); }
+  .corner.l { left: 2vw; } .corner.r { right: 2vw; }
+  body.top .corner { top: auto; bottom: 2.2vw; }
+
   #dbg { position: fixed; left: 1vw; top: 1vw; font: 600 1.1vw/1.3 monospace; color: #fca5a5; background: rgba(0,0,0,.65); padding: .4vw .8vw; border-radius: .5vw; display: none; max-width: 70vw; white-space: pre-wrap; }
 </style>
 </head>
 <body>
 <div id="dbg"></div>
+<img class="corner l" id="logoL" alt="" />
+<img class="corner r" id="logoR" alt="" />
+<div id="evLayer"></div>
 <div class="wrap" id="wrap">
-  <div class="chase" id="chase"><span id="chaseTxt"></span><span class="free" id="free" style="display:none">FREE HIT</span></div>
+  <div class="pills">
+    <div class="pship" id="pship"></div>
+    <div class="chase" id="chase"><span id="chaseTxt"></span><span class="free" id="free" style="display:none">FREE HIT</span></div>
+  </div>
   <div class="bar">
     <div class="cell team" id="teamCell">
       <div class="badge" id="badge">--</div>
@@ -175,13 +297,40 @@
   </div>
 </div>
 
+<div class="tossScene" id="tossScene">
+  <div class="tsTop">
+    <div class="tsKicker">THE TOSS</div>
+    <div class="tsWait" id="tsWait"></div>
+    <div class="tsResult" id="tsResult">
+      <div class="tsWin" id="tsWin"></div>
+      <div class="tsDec" id="tsDec"></div>
+    </div>
+  </div>
+  <div class="tsStage">
+    <div class="coinGlow"></div>
+    <div class="tsShadow" id="tsShadow"></div>
+    <div class="coinArc" id="coinArc">
+      <div class="coin" id="coin">
+        <div class="face front"><div class="inner"><div class="badge" id="cfA"></div></div></div>
+        <div class="face back"><div class="inner"><div class="badge" id="cfB"></div></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="card" id="tossCard">
-  <div class="ctitle">TOSS &amp; PLAYING XI</div>
+  <div class="ctitle" id="tossTitle">TOSS &amp; PLAYING XI</div>
   <div class="csub" id="tossLine"></div>
   <div class="cols">
     <div class="col" id="colA"></div>
     <div class="col" id="colB"></div>
   </div>
+</div>
+<div class="card" id="resultCard">
+  <div class="ctitle">MATCH RESULT</div>
+  <div class="csub resWin" id="resWin"></div>
+  <div class="cols" id="resTeams"></div>
+  <div class="perf" id="resPerf"></div>
 </div>
 <div class="card" id="breakCard">
   <div class="ctitle">INNINGS BREAK</div>
@@ -211,6 +360,14 @@ const $ = (id) => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
 const DEBUG = qs.has("debug");
 if (qs.get("pos") === "top") document.body.classList.add("top");
+
+[["logo", "logoL"], ["sponsor", "logoR"]].forEach(([k, id]) => {
+  const u = qs.get(k); if (!u) return;
+  const el = document.getElementById(id);
+  el.onload = () => { el.style.display = "block"; };
+  el.onerror = () => { el.style.display = "none"; };
+  el.src = u;
+});
 
 function dbg(msg) {
   if (!DEBUG) return;
@@ -273,7 +430,10 @@ function overChips(inn) {
   const cur = num(inn.ballsInCurrentOver) > 0 ? num(inn.oversCompleted) : num(inn.oversCompleted) - 1;
   if (cur < 0) return "";
   const list = all.filter((b) => num(b.overNumber) === cur);
-  return list.slice(-14).map((b) => {
+  return chipHtml(list.slice(-14));
+}
+function chipHtml(list) {
+  return list.map((b) => {
     const bat = num(b.runsBat), ex = num(b.extraRuns);
     let t = "", c = "ball";
     if (b.isWicket) { t = "W"; c += " bw"; }
@@ -319,6 +479,7 @@ function renderToss(m) {
   const winner = [m.teamA, m.teamB].find((t) => t && t.id === m.tossWinnerTeamId);
   const dec = m.tossDecision === "bowl" ? "BOWL" : "BAT";
   $("tossLine").textContent = winner ? winner.name + " WON THE TOSS AND CHOSE TO " + dec : "";
+  $("tossTitle").textContent = winner ? "TOSS & PLAYING XI" : "PLAYING XI";
   const fill = (colId, team, ids, capId, keepId) => {
     const col = $(colId);
     const list = (ids || []).map((id) => ({ id, name: nameOfPlayer(m, id) })).filter((p) => p.name);
@@ -382,10 +543,259 @@ function renderBreak(m, isTest, n, bpo, maxOv) {
   return true;
 }
 
+// ---- coin toss animation (plays once per toss, then the Playing XI card comes) ----
+let tossPlaying = false, lastM = null;
+const tossShown = new Set();
+function tossKey(m) {
+  return [m.id || "", m.teamA && m.teamA.id, m.teamB && m.teamB.id, m.tossWinnerTeamId, m.tossDecision].join("|");
+}
+function playToss(m) {
+  tossPlaying = true;
+  const ta = m.teamA || {}, tb = m.teamB || {};
+  const lookA = teamLook(m, ta.id, ta.name), lookB = teamLook(m, tb.id, tb.name);
+  const winnerIsA = m.tossWinnerTeamId === ta.id;
+  const wt = winnerIsA ? ta : tb;
+  const scene = $("tossScene"), coin = $("coin"), arc = $("coinArc"), sh = $("tsShadow");
+
+  setLogo($("cfA"), lookA); $("cfA").style.background = lookA.logoUrl ? "#fff" : lookA.color;
+  setLogo($("cfB"), lookB); $("cfB").style.background = lookB.logoUrl ? "#fff" : lookB.color;
+  $("tsWait").innerHTML = esc(ta.name || lookA.badge) + '<span class="vs">VS</span>' + esc(tb.name || lookB.badge);
+  $("tsWin").innerHTML = esc(wt.name || "") + " <span>WON THE TOSS</span>";
+  $("tsDec").textContent = "AND ELECTED TO " + (m.tossDecision === "bowl" ? "BOWL" : "BAT") + " FIRST";
+
+  // reset to the start position
+  scene.classList.remove("landed");
+  arc.classList.remove("fly"); sh.classList.remove("fly");
+  coin.style.transition = "none"; coin.style.transform = "rotateX(0deg)";
+  void coin.offsetWidth;
+  scene.classList.add("show");
+
+  // fly: many turns, ends showing team A's face (front) or team B's face (back)
+  setTimeout(() => {
+    arc.classList.add("fly"); sh.classList.add("fly");
+    coin.style.transition = "transform 3.4s cubic-bezier(.2,.55,.25,1)";
+    coin.style.transform = "rotateX(" + (360 * 7 + (winnerIsA ? 0 : 180)) + "deg)";
+  }, 700);
+  setTimeout(() => { scene.classList.add("landed"); }, 700 + 3500);      // result text slides in
+  setTimeout(() => { scene.classList.remove("show"); }, 700 + 3500 + 5200); // hold, then fade out
+  setTimeout(() => { tossPlaying = false; if (lastM) render(lastM); }, 700 + 3500 + 5200 + 600);
+}
+
+// ================= LIVE EVENTS =================
+// Everything below only READS the match document. Events are found by comparing each new snapshot with the
+// previous one (ball added / wicket fell / over finished / 50 reached ...), so nothing in the scorer app changes.
+const NOEV = qs.has("noevents");
+const evQ = []; let evBusy = false, evTok = 0;
+function clearEvents() { evTok++; evQ.length = 0; evBusy = false; const l = $("evLayer"); if (l) l.innerHTML = ""; }
+function pushEvent(e) {
+  if (NOEV || !e) return;
+  if (evQ.length >= 4) evQ.shift();
+  evQ.push(e); runEvents();
+}
+function runEvents() {
+  if (evBusy || !evQ.length) return;
+  if (tossPlaying) { setTimeout(runEvents, 600); return; }
+  evBusy = true;
+  const tok = evTok, e = evQ.shift(), layer = $("evLayer");
+  layer.innerHTML = e.html;
+  const el = layer.firstElementChild;
+  setTimeout(() => { if (tok === evTok && el) el.classList.add("out"); }, Math.max(600, e.ms - 450));
+  setTimeout(() => { if (tok !== evTok) return; layer.innerHTML = ""; evBusy = false; setTimeout(runEvents, 200); }, e.ms);
+}
+const U = (t) => esc(String(t || "").toUpperCase());
+
+function evBoundary(kind, name, stat) {
+  return { ms: 2800, html: '<div class="evBig ' + kind + '"><div class="evBand"><div class="evWord">' + (kind === "six" ? "SIX" : "FOUR") + '</div></div>' +
+    (name ? '<div><div class="evSub">' + U(name) + (stat ? "<b>" + esc(stat) + "</b>" : "") + "</div></div>" : "") + "</div>" };
+}
+function evWicket(name, stat, how, bowler, score) {
+  const bits = (how ? "<i>" + U(how) + "</i>" : "") + (bowler ? "<i>b " + U(bowler) + "</i>" : "");
+  return { ms: 4200, html: '<div class="evBig wicket"><div class="evBand"><div class="evWord">WICKET!</div></div>' +
+    '<div><div class="evSub">' + U(name) + (stat ? "<b>" + esc(stat) + "</b>" : "") + bits + "</div></div>" +
+    (score ? '<div style="margin-top:.8vw"><div class="evSub" style="font-size:1.5vw">' + esc(score) + "</div></div>" : "") + "</div>" };
+}
+function evCard(tag, tagCls, title, line, right, ms) {
+  return { ms: ms || 5000, html: '<div class="evCard"><div class="evTag ' + (tagCls || "") + '">' + esc(tag) + '</div><div class="evMain"><div class="evT">' + U(title) +
+    '</div><div class="evL">' + esc(line || "") + '</div></div><div class="evR">' + (right || "") + "</div></div>" };
+}
+function evBatMilestone(name, t, runs, balls, fours, sixes) {
+  const tag = t === 50 ? "FIFTY" : t === 100 ? "CENTURY" : t + " UP";
+  const extra = (typeof fours === "number" ? " \u00b7 " + fours + "x4" : "") + (typeof sixes === "number" ? " \u00b7 " + sixes + "x6" : "");
+  const sr = balls > 0 ? " \u00b7 SR " + ((runs * 100) / balls).toFixed(1) : "";
+  return evCard(tag, "", name, runs + " off " + balls + " balls" + extra + sr, '<div class="big">' + runs + "<small>(" + balls + ")</small></div>", 5500);
+}
+function evBowlMilestone(name, t, w, r, ov) {
+  return evCard(t >= 5 ? "5-WICKET HAUL" : t + " WICKETS", "red", name, w + " wickets for " + r + " runs in " + ov + " overs",
+    '<div class="big">' + w + "-" + r + "<small>(" + ov + ")</small></div>", 5500);
+}
+function evNewBat(name, score) {
+  return evCard("NEW BATTER", "blue", name, "comes to the crease" + (score ? " at " + score : ""), "", 4200);
+}
+function evOver(overNo, runs, wkts, chips, bowler, fig, score) {
+  return evCard("OVER " + overNo, "", runs + " RUNS" + (wkts ? " \u00b7 " + wkts + " WKT" : ""), (bowler ? bowler + "  " + fig + "  \u00b7  " : "") + "SCORE " + score,
+    '<div class="big">' + esc(score) + '</div><div class="over">' + chips + "</div>", 5200);
+}
+
+function mkey(m) { return [m.id || m._docId || "", m.teamA && m.teamA.id, m.teamB && m.teamB.id, m.date || ""].join("|"); }
+function partnership(inn) {
+  const balls = Array.isArray(inn.balls) ? inn.balls : [];
+  let i = balls.length - 1;
+  while (i >= 0 && !balls[i].isWicket) i--;
+  let runs = 0, legal = 0;
+  for (let j = i + 1; j < balls.length; j++) {
+    const b = balls[j];
+    runs += num(b.runsBat) + num(b.extraRuns);
+    if (b.extraType !== "wide" && b.extraType !== "noBall") legal++;
+  }
+  return { runs, legal, has: balls.length > 0 };
+}
+
+let trk = null;
+function detectEvents(m, inn, n) {
+  const key = mkey(m) + "#" + n;
+  const balls = Array.isArray(inn.balls) ? inn.balls : [];
+  const pair = [m.currentStrikerId || "", m.currentNonStrikerId || ""];
+  const bat = {}, bowl = {};
+  Object.keys(inn.battingStats || {}).forEach((id) => { bat[id] = num(inn.battingStats[id].runs); });
+  Object.keys(inn.bowlingStats || {}).forEach((id) => { bowl[id] = num(inn.bowlingStats[id].wickets); });
+  const cur = { key, bl: balls.length, wk: num(inn.totalWickets), ov: num(inn.oversCompleted), bc: num(inn.ballsInCurrentOver),
+    pair, bat, bowl, bowler: m.currentBowlerId || "", awaitNew: false };
+  const p = trk; trk = cur;
+  if (!p || p.key !== key) return;                       // first snapshot / new innings: nothing to announce
+
+  const score = num(inn.totalRuns) + "-" + cur.wk;
+  const bst = (id) => (inn.battingStats && inn.battingStats[id]) || {};
+  let wicketShown = false;
+
+  // --- the ball that was just bowled ---
+  if (cur.bl > p.bl && cur.bl - p.bl <= 2) {
+    const b = balls[balls.length - 1] || {};
+    const bt = num(b.runsBat);
+    if (b.isWicket) {
+      const missing = p.pair.filter((id) => id && pair.indexOf(id) < 0);
+      const outId = missing.length ? missing[0] : p.pair[0];
+      const s = bst(outId);
+      const how = [b.wicketType, b.dismissalType, b.dismissal, b.howOut, s.dismissal, s.howOut, s.outDesc].find((v) => typeof v === "string" && v.trim());
+      pushEvent(evWicket(short(playerName(m, outId, inn)), num(s.runs) + " (" + num(s.balls) + ")", how || "", short(playerName(m, p.bowler, inn)), score));
+      wicketShown = true;
+    } else if (bt === 6 || b.isSix) {
+      const s = bst(p.pair[0]); pushEvent(evBoundary("six", short(playerName(m, p.pair[0], inn)), p.pair[0] ? num(s.runs) + " (" + num(s.balls) + ")" : ""));
+    } else if (bt === 4 || b.isFour) {
+      const s = bst(p.pair[0]); pushEvent(evBoundary("four", short(playerName(m, p.pair[0], inn)), p.pair[0] ? num(s.runs) + " (" + num(s.balls) + ")" : ""));
+    }
+  }
+  if (!wicketShown && cur.wk > p.wk) {                   // wicket without a ball record: still announce it
+    const missing = p.pair.filter((id) => id && pair.indexOf(id) < 0);
+    const outId = missing.length ? missing[0] : p.pair[0], s = bst(outId);
+    pushEvent(evWicket(short(playerName(m, outId, inn)), num(s.runs) + " (" + num(s.balls) + ")", "", short(playerName(m, p.bowler, inn)), score));
+  }
+
+  // --- batter milestones (50 / 100 / 150 / 200) ---
+  Object.keys(bat).forEach((id) => {
+    const before = p.bat[id] || 0, now = bat[id], s = bst(id);
+    const t = [200, 150, 100, 50].find((x) => before < x && now >= x);
+    if (t) pushEvent(evBatMilestone(short(playerName(m, id, inn)), t, now, num(s.balls),
+      typeof s.fours === "number" ? s.fours : undefined, typeof s.sixes === "number" ? s.sixes : undefined));
+  });
+  // --- bowler milestones (3 / 5 wickets) ---
+  Object.keys(bowl).forEach((id) => {
+    const before = p.bowl[id] || 0, now = bowl[id], s = (inn.bowlingStats && inn.bowlingStats[id]) || {};
+    const t = [5, 3].find((x) => before < x && now >= x);
+    if (t) pushEvent(evBowlMilestone(short(playerName(m, id, inn)), t, now, num(s.runs), num(s.overs) + "." + num(s.balls)));
+  });
+
+  // --- new batter after a wicket ---
+  let waiting = p.awaitNew || cur.wk > p.wk;
+  const fresh = pair.filter((id) => id && p.pair.indexOf(id) < 0);
+  if (waiting && fresh.length) {
+    fresh.forEach((id) => pushEvent(evNewBat(short(playerName(m, id, inn)), score)));
+    waiting = false;
+  }
+  cur.awaitNew = waiting;
+
+  // --- end of an over ---
+  if (m.status === "live" && cur.ov > p.ov && cur.bc === 0 && cur.bl >= p.bl) {
+    const list = balls.filter((b) => num(b.overNumber) === cur.ov - 1);
+    const runs = list.reduce((a, b) => a + num(b.runsBat) + num(b.extraRuns), 0);
+    const wk = list.filter((b) => b.isWicket).length;
+    const bw = (inn.bowlingStats && inn.bowlingStats[p.bowler]) || null;
+    pushEvent(evOver(cur.ov, runs, wk, chipHtml(list), short(playerName(m, p.bowler, inn)),
+      bw ? num(bw.wickets) + "-" + num(bw.runs) + " (" + num(bw.overs) + "." + num(bw.balls) + ")" : "", score));
+  }
+}
+
+// ================= MATCH RESULT CARD =================
+const DONE = ["completed", "ended", "finished"];
+function resultInfo(m) {
+  const tot = {};   // teamId -> { name, parts: ["127-3", ...], runs, oneInn }
+  [1, 2, 3, 4].forEach((k) => {
+    const i = m["innings" + k];
+    if (!i || !i.teamId) return;
+    const t = tot[i.teamId] || (tot[i.teamId] = { name: i.teamName, parts: [], runs: 0, ov: "", cnt: 0 });
+    t.parts.push(num(i.totalRuns) + "-" + num(i.totalWickets));
+    t.runs += num(i.totalRuns); t.cnt++;
+    t.ov = num(i.oversCompleted) + "." + num(i.ballsInCurrentOver);
+  });
+  const ids = Object.keys(tot);
+  let text = ["resultText", "resultSummary", "matchResult", "result"].map((k) => m[k]).find((v) => typeof v === "string" && v.trim());
+  let winId = "";
+  if (ids.length === 2 && tot[ids[0]].runs !== tot[ids[1]].runs) winId = tot[ids[0]].runs > tot[ids[1]].runs ? ids[0] : ids[1];
+  const isTest = m.matchFormat === "test" || (m.settings && m.settings.matchFormat === "test");
+  if (!text) {
+    if (isTest) text = winId ? tot[winId].name + " WON" : "MATCH COMPLETE";
+    else if (m.innings2 && m.innings1) {
+      const r1 = num(m.innings1.totalRuns), r2 = num(m.innings2.totalRuns);
+      if (r2 > r1) {
+        const sq = (m.innings2.teamId === (m.teamA && m.teamA.id) ? m.playingSquadA : m.playingSquadB) || [];
+        const left = Math.max(0, (sq.length || 11) - 1 - num(m.innings2.totalWickets));
+        text = m.innings2.teamName + " WON BY " + left + (left === 1 ? " WICKET" : " WICKETS");
+      } else if (r1 > r2) text = m.innings1.teamName + " WON BY " + (r1 - r2) + (r1 - r2 === 1 ? " RUN" : " RUNS");
+      else text = "MATCH TIED";
+    } else text = "MATCH COMPLETE";
+  }
+  if (/draw|tie|no result|abandon/i.test(text)) winId = "";
+  return { tot, ids, text: String(text).toUpperCase(), winId };
+}
+function renderResult(m) {
+  const r = resultInfo(m);
+  $("resWin").textContent = r.text;
+  const box = $("resTeams"); box.innerHTML = "";
+  r.ids.forEach((id) => {
+    const t = r.tot[id], look = teamLook(m, id, t.name);
+    const col = document.createElement("div");
+    col.className = "col" + (r.winId && id !== r.winId ? " loser" : "");
+    col.style.setProperty("--c", look.color);
+    col.innerHTML = '<div class="chead"><div class="badge"></div><div class="nm">' + esc(t.name || look.badge) + "</div></div>" +
+      '<div class="bigscore">' + esc(t.parts.join(" & ")) + (t.cnt === 1 ? "<small>" + esc(t.ov) + " OV</small>" : "") + "</div>";
+    setLogo(col.querySelector(".badge"), look);
+    col.querySelector(".badge").style.background = look.logoUrl ? "#fff" : look.color;
+    box.appendChild(col);
+  });
+  // performers: player of the match (if the app saved one) + best batter + best bowler of the match
+  const allBat = [], allBowl = [];
+  [1, 2, 3, 4].forEach((k) => {
+    const i = m["innings" + k]; if (!i) return;
+    Object.values(i.battingStats || {}).forEach((b) => allBat.push(b));
+    Object.values(i.bowlingStats || {}).forEach((b) => allBowl.push(b));
+  });
+  const bb = allBat.sort((a, b) => num(b.runs) - num(a.runs))[0];
+  const bw = allBowl.sort((a, b) => num(b.wickets) - num(a.wickets) || num(a.runs) - num(b.runs))[0];
+  const momRaw = [m.manOfTheMatch, m.playerOfTheMatch, m.mom, m.mvp].find((v) => v);
+  const momName = momRaw ? (typeof momRaw === "string" ? (nameOfPlayer(m, momRaw) || momRaw) : (momRaw.name || momRaw.playerName || "")) : "";
+  const bx = (t, nm, v) => '<div class="pbox"><div class="t">' + t + '</div><div class="n">' + esc(short(nm)) + '</div><div class="v">' + v + "</div></div>";
+  let html = "", cols = 0;
+  if (momName) { html += bx("PLAYER OF THE MATCH", momName, "\u2605"); cols++; }
+  if (bb && bb.playerName && num(bb.runs) > 0) { html += bx("TOP BATTER", bb.playerName, esc(num(bb.runs) + " (" + num(bb.balls) + ")")); cols++; }
+  if (bw && bw.playerName && num(bw.wickets) > 0) { html += bx("TOP BOWLER", bw.playerName, esc(num(bw.wickets) + "-" + num(bw.runs))); cols++; }
+  $("resPerf").innerHTML = html;
+  $("resPerf").style.gridTemplateColumns = "repeat(" + Math.max(cols, 1) + ", 1fr)";
+}
+
 function render(m) {
   const wrap = $("wrap");
-  const tossCard = $("tossCard"), breakCard = $("breakCard");
-  tossCard.classList.remove("on"); breakCard.classList.remove("on");
+  const tossCard = $("tossCard"), breakCard = $("breakCard"), resultCard = $("resultCard");
+  tossCard.classList.remove("on"); breakCard.classList.remove("on"); resultCard.classList.remove("on");
+  lastM = m;
   if (!m) { wrap.classList.remove("on"); return; }
 
   const isTest = (m.matchFormat === "test") || (m.settings && m.settings.matchFormat === "test");
@@ -395,16 +805,27 @@ function render(m) {
   const maxOv = num(m.totalOvers) || num(m.settings && m.settings.maxOvers);
   if (!inn) { wrap.classList.remove("on"); return; }
 
+  // 0) match finished: result card
+  if (DONE.indexOf(m.status) >= 0) {
+    clearEvents(); trk = null;
+    renderResult(m); resultCard.classList.add("on"); wrap.classList.remove("on"); return;
+  }
   // 1) before the first ball: toss + playing XI
   const noBallYet = n === 1 && ballsPlayedOf(inn) === 0 && num(inn.totalRuns) === 0;
   if (m.status === "setup" || (m.status === "live" && noBallYet)) {
     if ((m.playingSquadA || []).length || (m.playingSquadB || []).length) {
+      clearEvents(); trk = null;
+      if (tossPlaying) { wrap.classList.remove("on"); return; }          // coin is flying: keep the XI card hidden
+      if (m.tossWinnerTeamId && m.tossDecision && !qs.has("notossanim")) {
+        const k = tossKey(m);
+        if (!tossShown.has(k)) { tossShown.add(k); playToss(m); wrap.classList.remove("on"); return; }
+      }
       renderToss(m); tossCard.classList.add("on"); wrap.classList.remove("on"); return;
     }
   }
   // 2) innings break
   if (m.status === "innings_break") {
-    if (renderBreak(m, isTest, n, bpo, maxOv)) { breakCard.classList.add("on"); wrap.classList.remove("on"); return; }
+    if (renderBreak(m, isTest, n, bpo, maxOv)) { clearEvents(); trk = null; breakCard.classList.add("on"); wrap.classList.remove("on"); return; }
   }
 
   // 3) live strip
@@ -485,6 +906,12 @@ function render(m) {
   const cw = ovEl.clientWidth, sw = ovEl.scrollWidth;
   if (cw > 0 && sw > cw) ovEl.style.transform = "scale(" + (cw / sw).toFixed(3) + ")";
 
+  // partnership since the last wicket
+  const ps = partnership(inn), pEl = $("pship");
+  if (ps.has && (ps.runs > 0 || ps.legal > 0)) { pEl.innerHTML = "Partnership <b>" + ps.runs + "</b> (" + ps.legal + ")"; pEl.classList.add("on"); }
+  else pEl.classList.remove("on");
+
+  detectEvents(m, inn, n);
   wrap.classList.add("on");
 }
 window.__renderOverlay = render;   // handy for testing in the browser console
@@ -495,12 +922,21 @@ function todayStr() {
 }
 function hasSquad(m) { return ((m.playingSquadA || []).length + (m.playingSquadB || []).length) > 0; }
 // 1) live  2) innings break  3) today's not-started match with a playing XI, EARLIEST time first
+const RESULT_MS = 10 * 60 * 1000;      // how long the result card stays after a match ends
+const ts = (v) => { v = num(v); return v && v < 1e12 ? v * 1000 : v; };
+function pickResult(list) {            // ?show=result : latest finished match, whatever else is going on
+  const fin = list.filter((m) => DONE.indexOf(m.status) >= 0).sort((a, b) => num(b.updatedAt) - num(a.updatedAt));
+  return fin[0] || null;
+}
 function pickMatch(list) {
+  if (qs.get("show") === "result") return pickResult(list);
   const byUpdated = (a, b) => num(b.updatedAt) - num(a.updatedAt);
   const live = list.filter((m) => m.status === "live").sort(byUpdated);
   if (live.length) return live[0];
   const brk = list.filter((m) => m.status === "innings_break").sort(byUpdated);
   if (brk.length) return brk[0];
+  const fin = list.filter((m) => DONE.indexOf(m.status) >= 0 && Date.now() - ts(m.updatedAt) < RESULT_MS).sort(byUpdated);
+  if (fin.length && !qs.has("noresult")) return fin[0];
   const day = todayStr();
   const next = list
     .filter((m) => m.status === "setup" && hasSquad(m) && String(m.date || "").slice(0, 10) === day)
@@ -544,13 +980,18 @@ async function start() {
         dbg(snap.exists() ? "" : "match not found: " + wanted);
       }, onErr);
     } else {
-      const q = fs.query(fs.collection(db, "matches"), fs.where("status", "in", ["live", "innings_break", "setup"]));
-      fs.onSnapshot(q, (snap) => {
-        const list = [];
-        snap.forEach((d) => list.push(d.data()));
+      let listA = [], listB = [];
+      const refresh = () => {
+        const seen = {}, list = [];
+        listA.concat(listB).forEach((m) => { if (!seen[m._docId]) { seen[m._docId] = 1; list.push(m); } });
         render(pickMatch(list));
         dbg(list.length ? "" : "no live match right now (waiting)");
-      }, onErr);
+      };
+      const grab = (snap) => { const a = []; snap.forEach((d) => a.push(Object.assign({ _docId: d.id }, d.data()))); return a; };
+      const q = fs.query(fs.collection(db, "matches"), fs.where("status", "in", ["live", "innings_break", "setup"]));
+      fs.onSnapshot(q, (snap) => { listA = grab(snap); refresh(); }, onErr);
+      const q2 = fs.query(fs.collection(db, "matches"), fs.orderBy("updatedAt", "desc"), fs.limit(6));
+      fs.onSnapshot(q2, (snap) => { listB = grab(snap); refresh(); }, () => { /* optional: ignore */ });
     }
   } catch (e) {
     dbg("Could not start: " + (e && e.message || e));
@@ -593,7 +1034,20 @@ if (DEMO) {
   const toss5 = Object.assign({}, toss, { playingSquadA: A.players.slice(0, 5).map((p) => p.id), playingSquadB: B.players.slice(0, 5).map((p) => p.id) });
   const toss11 = Object.assign({}, toss, { playingSquadA: A.players.slice(0, 11).map((p) => p.id), playingSquadB: B.players.slice(0, 11).map((p) => p.id) });
   const brk2 = Object.assign({}, t2, { status: "innings_break", currentInningsNumber: 3, innings2: Object.assign({}, t2.innings2, { totalRuns: 100, totalWickets: 10 }) });
-  const pick = { live, chase, toss, break: brk, test2: t2, test3: t3, test4: t4, toss5, toss11, testbreak: brk2 }[DEMO];
+  const tossB = Object.assign({}, toss, { tossWinnerTeamId: "tB", tossDecision: "bowl" });
+  const done = Object.assign({}, chase, { status: "completed", manOfTheMatch: "Simranjit Singh",
+    innings2: Object.assign({}, chase.innings2, { totalRuns: 119, totalWickets: 6, oversCompleted: 15, ballsInCurrentOver: 0 }) });
+  const evDemos = {
+    evfour: () => evBoundary("four", "Simranjit Singh", "38 (37)"),
+    evsix: () => evBoundary("six", "Lucky Kumar", "22 (7)"),
+    evwkt: () => evWicket("Simranjit Singh", "34 (36)", "c Lucky K", "Karanveer S", "82-6"),
+    evfifty: () => evBatMilestone("Simranjit Singh", 50, 52, 31, 4, 3),
+    evhaul: () => evBowlMilestone("Karanveer Singh", 3, 3, 18, "2.3"),
+    evnew: () => evNewBat("Prince Verma", "82-5"),
+    evover: () => evOver(9, 12, 1, chipHtml(balls(8, [{ r: 4 }, { r: 1 }, { w: true }, { x: "wide", e: 1 }, { r: 6 }, { r: 0 }, { r: 1 }])), "Karanveer S", "3-18 (2.0)", "82-5"),
+  };
+  if (evDemos[DEMO]) window.addEventListener("load", () => { render(live); setTimeout(() => pushEvent(evDemos[DEMO]()), 900); });
+  const pick = { live, chase, toss, tossB, result: done, break: brk, test2: t2, test3: t3, test4: t4, toss5, toss11, testbreak: brk2 }[DEMO];
   if (pick) { window.addEventListener("load", () => render(pick)); }
 } else {
   start();
