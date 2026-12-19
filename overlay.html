@@ -283,6 +283,14 @@
   .cmTeam .badge.emoji { font-size: 5vw; }
   .cmTeam .nm { font-size: 2.4vw; font-weight: 900; text-transform: uppercase; text-align: center; line-height: 1.1; }
   .cmVs { font-size: 3.6vw; font-weight: 900; color: var(--gold); font-style: italic; }
+  .nextPromo { margin: 1.6vw auto 0; display: none; padding: .7vw 2.2vw; border-radius: 99vw; border: .12vw solid #f59e0b; background: rgba(245,158,11,.12); color: #fde68a; font-size: 1.5vw; font-weight: 800; letter-spacing: .12vw; text-transform: uppercase; text-align: center; width: fit-content; }
+  .nextPromo { align-items: center; justify-content: center; gap: 1.4vw; }
+  .nextPromo b { color: #fbbf24; }
+  .pTeam { display: inline-flex; align-items: center; gap: .8vw; }
+  .pb { width: 3vw !important; height: 3vw !important; min-width: 3vw; font-size: 1.1vw !important; flex: none; }
+  .pTag { color: #fde68a; opacity: .8; }
+  .pVs { color: #9ca3af; font-size: .9em; }
+  .pTime { background: #f59e0b; color: #111827; padding: .2vw 1vw; border-radius: 99vw; }
   .cmLine { margin-top: 2vw; display: inline-block; padding: .6vw 2.2vw; border-radius: 99vw; background: linear-gradient(90deg, #b45309, #f59e0b); color: #111827; font-size: 1.6vw; font-weight: 900; letter-spacing: .15vw; text-transform: uppercase; }
 
   /* FREE HIT / HAT-TRICK banners */
@@ -383,6 +391,7 @@
   <div class="bigscore" id="bkScore"></div>
   <div class="perf" id="bkPerf"></div>
   <div class="target" id="bkTarget"></div>
+  <div class="nextPromo" id="promoBrk"></div>
   <div class="spon"></div>
 </div>
 
@@ -537,7 +546,9 @@ function renderToss(m) {
   const winner = [m.teamA, m.teamB].find((t) => t && t.id === m.tossWinnerTeamId);
   const dec = m.tossDecision === "bowl" ? "BOWL" : "BAT";
   $("tossLine").textContent = winner ? winner.name + " WON THE TOSS AND CHOSE TO " + dec : "";
-  $("tossTitle").textContent = winner ? "TOSS & PLAYING XI" : "PLAYING XI";
+  const nA = (m.playingSquadA || []).length, nB = (m.playingSquadB || []).length;
+  const cnt = nA && nA === nB ? "PLAYING " + nA : "PLAYING TEAMS";   // 5 players -> "PLAYING 5", 11 -> "PLAYING 11"
+  $("tossTitle").textContent = winner ? "TOSS & " + cnt : cnt;
   const fill = (colId, team, ids, capId, keepId) => {
     const col = $(colId);
     const list = (ids || []).map((id) => ({ id, name: nameOfPlayer(m, id) })).filter((p) => p.name);
@@ -582,6 +593,7 @@ function renderBreak(m, isTest, n, bpo, maxOv) {
   while (bats.length < 2 && html.split("pbox").length < 3) { html += '<div class="pbox"></div>'; bats.push({}); }
   if (bowl) html += box("TOP BOWLER", bowl.playerName, esc(num(bowl.wickets) + "-" + num(bowl.runs)));
   $("bkPerf").innerHTML = html;
+  showPromo("promoBrk");
   const tg = $("bkTarget");
   if (!isTest && k === 1) {
     const target = num(inn.totalRuns) + 1;
@@ -604,6 +616,7 @@ function renderBreak(m, isTest, n, bpo, maxOv) {
 // ---- coin toss animation (plays once per toss, then the Playing XI card comes) ----
 let tossPlaying = false, lastM = null;
 const tossShown = new Set();
+if (!qs.get("demo")) try { JSON.parse(localStorage.getItem("arclTossShown") || "[]").forEach((k) => tossShown.add(k)); } catch (e) {}
 function tossKey(m) {
   return [m.id || "", m.teamA && m.teamA.id, m.teamB && m.teamB.id, m.tossWinnerTeamId, m.tossDecision].join("|");
 }
@@ -827,6 +840,33 @@ function detectEvents(m, inn, n) {
 }
 
 // ================= UP NEXT CARD =================
+// NEXT MATCH promo line (only in the innings-break and result cards, never during play)
+let NEXT_PROMO = null;
+function fmtTime(d) {
+  const mt = /(\d{1,2}):(\d{2})/.exec(String(d || "").slice(11));
+  if (!mt) return "";
+  let h = +mt[1]; const ap = h >= 12 ? "PM" : "AM"; h = h % 12 || 12;
+  return h + ":" + mt[2] + " " + ap;
+}
+function showPromo(id) {
+  const el = $(id), nm = NEXT_PROMO;
+  if (!nm || !nm.teamA || !nm.teamB) { el.style.display = "none"; return; }
+  const t = fmtTime(nm.date);
+  const side = (tm, cls) => '<span class="pTeam"><span class="badge pb ' + cls + '"></span><b>' + esc(tm.name || "") + "</b></span>";
+  el.innerHTML = '<span class="pTag">NEXT MATCH</span>' + side(nm.teamA, "pa") + '<span class="pVs">VS</span>' + side(nm.teamB, "pb2") + (t ? '<span class="pTime">' + t + "</span>" : "");
+  [["pa", nm.teamA], ["pb2", nm.teamB]].forEach(([c, tm]) => {
+    const b = el.querySelector("." + c), look = teamLook(nm, tm.id, tm.name);
+    setLogo(b, look); b.classList.add("pb"); b.style.background = look.logoUrl ? "#fff" : look.color;
+  });
+  el.style.display = "flex";
+}
+function findNext(list, cur) {
+  if (!cur) return null;
+  const day = todayStr(), curId = cur._docId || cur.id;
+  return list.filter((x) => x.status === "setup" && String(x.date || "").slice(0, 10) === day && (x._docId || x.id) !== curId)
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)))[0] || null;
+}
+
 function renderComing(m, isTest, maxOv) {
   [["cmA", m.teamA], ["cmB", m.teamB]].forEach(([id, t]) => {
     const look = teamLook(m, t && t.id, t && t.name), box = $(id);
@@ -974,7 +1014,7 @@ function render(m) {
       if (tossPlaying) { wrap.classList.remove("on"); return; }          // coin is flying: keep the XI card hidden
       if (m.tossWinnerTeamId && m.tossDecision && !qs.has("notossanim")) {
         const k = tossKey(m);
-        if (!tossShown.has(k)) { tossShown.add(k); playToss(m); wrap.classList.remove("on"); return; }
+        if (!tossShown.has(k)) { tossShown.add(k); if (!qs.get("demo")) { try { localStorage.setItem("arclTossShown", JSON.stringify([...tossShown].slice(-20))); } catch (e) {} } playToss(m); wrap.classList.remove("on"); return; }
       }
       renderToss(m); tossCard.classList.add("on"); wrap.classList.remove("on"); return;
     }
@@ -1078,7 +1118,7 @@ function todayStr() {
 }
 function hasSquad(m) { return ((m.playingSquadA || []).length + (m.playingSquadB || []).length) > 0; }
 // 1) live  2) innings break  3) today's not-started match with a playing XI, EARLIEST time first
-const RESULT_MS = 10 * 60 * 1000;      // how long the result card stays after a match ends
+const RESULT_MS = 2 * 60 * 1000;      // how long the result card stays after a match ends
 const ts = (v) => { v = num(v); return v && v < 1e12 ? v * 1000 : v; };
 function pickResult(list) {            // ?show=result : latest finished match, whatever else is going on
   const fin = list.filter((m) => DONE.indexOf(m.status) >= 0).sort((a, b) => num(b.updatedAt) - num(a.updatedAt));
@@ -1096,7 +1136,7 @@ function pickMatch(list) {
   const day = todayStr();
   const next = list
     .filter((m) => m.status === "setup" && String(m.date || "").slice(0, 10) === day)
-    .sort((a, b) => (hasSquad(b) ? 1 : 0) - (hasSquad(a) ? 1 : 0) || String(a.date).localeCompare(String(b.date)));
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)));   // earliest time first, XI or not
   return next[0] || null;
 }
 
@@ -1140,7 +1180,9 @@ async function start() {
       const refresh = () => {
         const seen = {}, list = [];
         listA.concat(listB).forEach((m) => { if (!seen[m._docId]) { seen[m._docId] = 1; list.push(m); } });
-        render(pickMatch(list));
+        const pm = pickMatch(list);
+        NEXT_PROMO = findNext(list, pm);
+        render(pm);
         dbg(list.length ? "" : "no live match right now (waiting)");
       };
       const grab = (snap) => { const a = []; snap.forEach((d) => a.push(Object.assign({ _docId: d.id }, d.data()))); return a; };
@@ -1213,6 +1255,7 @@ if (DEMO) {
     evbig: () => evOver(9, 18, 0, chipHtml(balls(8, [{ r: 6 }, { r: 4 }, { r: 6 }, { r: 1 }, { r: 0 }, { r: 1 }])), "Karanveer S", "3-36 (3.0)", "100-5"),
   });
   if (evDemos[DEMO]) window.addEventListener("load", () => { render(live); setTimeout(() => pushEvent(evDemos[DEMO]()), 900); });
+  NEXT_PROMO = { teamA: { id: "x", name: "Royal Kings", color: "#10b981", shortName: "RK" }, teamB: { id: "y", name: "Amritsar Tigers", color: "#ef4444", shortName: "AT" }, date: todayStr() + " 16:30" };
   const coming = Object.assign({}, toss, { playingSquadA: [], playingSquadB: [] });
   if (DEMO === "evchase") window.addEventListener("load", () => { render(t4); setTimeout(() => pushEvent(chaseCard(t4, t4.innings4, 4)), 900); });
   const pick = { coming, live, chase, toss, tossB, result: done, break: brk, test2: t2, test3: t3, test4: t4, toss5, toss11, testbreak: brk2 }[DEMO];
