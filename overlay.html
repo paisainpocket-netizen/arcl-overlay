@@ -22,10 +22,12 @@
     /overlay.html?debug=1         -> shows small status / error text (for set-up only)
     /overlay.html?notossanim=1    -> turns the coin-toss animation off
     /overlay.html?noevents=1      -> turns off FOUR / SIX / WICKET banners and the milestone / over cards
+    /overlay.html?logo=arcl       -> the built-in ARCL logo in the top-left corner (or ?logo=URL for any other image)
     /overlay.html?logo=URL        -> your logo in the top-left corner   (&sponsor=URL -> top-right corner)
     /overlay.html?show=result     -> SEPARATE result screen: always the most recently finished match, even while another match is live
                                      (add it as its own source in Prism, and switch to it when a match ends)
     /overlay.html?noresult=1      -> main link only: never shows the result card (next match / live only)
+    (before a match has its playing XI, the overlay shows an UP NEXT card with the two teams)
     Preview (made-up data): ?demo=evfour | evsix | evwkt | evfifty | evhaul | evnew | evover | result
     /overlay.html?demo=toss | tossB  -> preview the coin toss (made-up data, no Firebase)
 -->
@@ -174,7 +176,18 @@
     perspective: 70vw;
   }
   .tossScene.show { visibility: visible; opacity: 1; transition: opacity .5s ease; }
-  .tsTop { position: absolute; top: 7vh; left: 0; right: 0; text-align: center; }
+  .tsTop { position: absolute; top: 4.5vh; left: 0; right: 0; text-align: center; }
+  .tsBrand { margin-bottom: 1vw; }
+  .tsLogo { height: 8.6vw; width: 8.6vw; filter: drop-shadow(0 .4vw 1.2vw rgba(0,0,0,.6)); }
+  .cardLogo { display: block; margin: 0 auto .5vw; height: 4.6vw; width: 4.6vw; }
+  .tsArcl { display: inline-block; font-size: 4.2vw; font-weight: 900; letter-spacing: .8vw; padding-left: .8vw; line-height: 1;
+    background: linear-gradient(180deg, #fff 10%, #fde68a 55%, #d97706 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 .25vw .8vw rgba(0,0,0,.6)); }
+  .tsLeague { margin-top: .5vw; font-size: 1.15vw; font-weight: 800; letter-spacing: .5vw; color: #cbd5e1; padding-left: .5vw; }
+  .tsCity { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 9vw; color: rgba(251,191,36,.10); }
+  .tsFoot { position: absolute; left: 0; right: 0; bottom: 2.2vh; text-align: center; font-size: 1.1vw; font-weight: 800; letter-spacing: .4vw; color: rgba(251,191,36,.85); }
+  .face .rim { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .face .rim text { font: 900 14.5px "Segoe UI", Arial, sans-serif; letter-spacing: 1.2px; fill: #5b2a05; }
   .tsKicker { font-size: 1.5vw; font-weight: 800; letter-spacing: .6vw; color: var(--gold); }
   .tsKicker::before, .tsKicker::after { content: ""; display: inline-block; width: 6vw; height: .12vw; background: linear-gradient(90deg, transparent, var(--gold)); vertical-align: middle; margin: 0 1.4vw; }
   .tsKicker::after { transform: scaleX(-1); }
@@ -189,12 +202,12 @@
   .tsWin span { color: var(--gold); }
   .tsDec { display: inline-block; margin-top: 1.2vw; padding: .6vw 2.4vw; border-radius: 99vw; background: linear-gradient(90deg, #b45309, #f59e0b); color: #111827; font-size: 1.8vw; font-weight: 900; letter-spacing: .15vw; text-transform: uppercase; box-shadow: 0 .4vw 1.4vw rgba(0,0,0,.5); }
 
-  .tsStage { position: absolute; left: 50%; top: 66%; width: 0; height: 0; }
+  .tsStage { position: absolute; left: 50%; top: 71%; width: 0; height: 0; }
   .coinArc { position: absolute; left: -6.5vw; top: -6.5vw; width: 13vw; height: 13vw; }
   .coinArc.fly { animation: tsArc 3.4s cubic-bezier(.35,.0,.65,1) both; }
   @keyframes tsArc {
     0%   { transform: translateY(0) scale(1); }
-    42%  { transform: translateY(-17vw) scale(1.55); }
+    42%  { transform: translateY(-10.5vw) scale(1.3); }
     82%  { transform: translateY(0) scale(1); }
     90%  { transform: translateY(-1.6vw) scale(1.04); }
     100% { transform: translateY(0) scale(1); }
@@ -202,7 +215,7 @@
   .coin { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
   .face {
     position: absolute; inset: 0; border-radius: 50%; backface-visibility: hidden; -webkit-backface-visibility: hidden;
-    padding: .9vw; display: grid; place-items: center;
+    padding: 1.7vw; display: grid; place-items: center;
     background: conic-gradient(from 30deg, #fde68a, #b45309, #fde68a, #92400e, #fde68a);
     box-shadow: 0 0 0 .22vw #78350f, inset 0 0 1.4vw rgba(0,0,0,.45);
   }
@@ -222,7 +235,7 @@
   .evBig.out { animation: evOut .45s ease forwards; }
   .evBig.four { --ec: #2563eb; } .evBig.six { --ec: #9333ea; } .evBig.wicket { --ec: #dc2626; }
   .evBand { display: inline-block; padding: .2vw 6vw; background: linear-gradient(90deg, transparent, var(--ec) 22%, var(--ec) 78%, transparent); }
-  .evWord { font-size: 10vw; font-weight: 900; font-style: italic; letter-spacing: .4vw; line-height: 1.05; color: #fff; text-shadow: 0 .5vw 0 rgba(0,0,0,.35), 0 0 3vw rgba(0,0,0,.5); }
+  .evWord { white-space: nowrap; font-size: 10vw; font-weight: 900; font-style: italic; letter-spacing: .4vw; line-height: 1.05; color: #fff; text-shadow: 0 .5vw 0 rgba(0,0,0,.35), 0 0 3vw rgba(0,0,0,.5); }
   .evSub { margin-top: 1.1vw; display: inline-block; padding: .6vw 2.2vw; border-radius: 99vw; background: rgba(5,9,22,.94); border: .14vw solid var(--ec); font-size: 1.9vw; font-weight: 800; text-transform: uppercase; letter-spacing: .06vw; }
   .evSub b { color: var(--gold); font-weight: 900; margin-left: .6vw; }
   .evSub i { font-style: normal; color: var(--muted); margin-left: .8vw; }
@@ -263,6 +276,28 @@
   .corner.l { left: 2vw; } .corner.r { right: 2vw; }
   body.top .corner { top: auto; bottom: 2.2vw; }
 
+  /* ================= UP NEXT card ================= */
+  .cmTeams { display: flex; align-items: center; justify-content: center; gap: 3vw; margin-top: 2.2vw; }
+  .cmTeam { width: 26vw; display: flex; flex-direction: column; align-items: center; gap: 1.1vw; padding: 1.8vw 1vw 1.6vw; border-radius: 1.2vw; background: rgba(255,255,255,.05); border-top: .4vw solid var(--c, #3b82f6); }
+  .cmTeam .badge { width: 9vw; height: 9vw; font-size: 3.2vw; }
+  .cmTeam .badge.emoji { font-size: 5vw; }
+  .cmTeam .nm { font-size: 2.4vw; font-weight: 900; text-transform: uppercase; text-align: center; line-height: 1.1; }
+  .cmVs { font-size: 3.6vw; font-weight: 900; color: var(--gold); font-style: italic; }
+  .cmLine { margin-top: 2vw; display: inline-block; padding: .6vw 2.2vw; border-radius: 99vw; background: linear-gradient(90deg, #b45309, #f59e0b); color: #111827; font-size: 1.6vw; font-weight: 900; letter-spacing: .15vw; text-transform: uppercase; }
+
+  /* FREE HIT / HAT-TRICK banners */
+  .evBig.freehit { --ec: #d97706; } .evBig.hat { --ec: #7c3aed; } .evBig.hat .evWord { font-size: 8.4vw; }
+  /* run-rate worm (result card) */
+  .worm { margin-top: 1.4vw; background: rgba(255,255,255,.05); border-radius: 1vw; padding: .8vw 1.4vw .6vw; }
+  .worm svg { width: 100%; height: 9vw; display: block; }
+  .wormT { font-size: .85vw; letter-spacing: .2vw; color: var(--gold); font-weight: 800; text-align: left; }
+  .wormL { display: flex; gap: 2.4vw; justify-content: center; font-size: 1.1vw; font-weight: 800; text-transform: uppercase; }
+  .wormL i { display: inline-block; width: 1.6vw; height: .38vw; border-radius: 99vw; margin-right: .5vw; vertical-align: middle; }
+  /* sponsor line (?sponsor=URL) on the break / up-next cards */
+  .spon { display: none; margin-top: 1.6vw; align-items: center; justify-content: center; gap: 1.2vw; font-size: .9vw; letter-spacing: .35vw; color: var(--muted); font-weight: 800; }
+  .spon img { max-height: 3.6vw; max-width: 14vw; object-fit: contain; }
+  .spon.on { display: flex; }
+
   #dbg { position: fixed; left: 1vw; top: 1vw; font: 600 1.1vw/1.3 monospace; color: #fca5a5; background: rgba(0,0,0,.65); padding: .4vw .8vw; border-radius: .5vw; display: none; max-width: 70vw; white-space: pre-wrap; }
 </style>
 </head>
@@ -298,7 +333,9 @@
 </div>
 
 <div class="tossScene" id="tossScene">
+  <svg class="tsCity" viewBox="0 0 1600 140" preserveAspectRatio="none" aria-hidden="true"><path fill="currentColor" d="M0 140V88h60V70h40v18h50V52h20V40h10v12h20v36h70V76h30V60h50v28h60V64h16V52h8v12h16v24h74V80h40V58h60v30h50V72h26V60h6v12h28v16h70V66h40v22h60V50h40v38h50V74h30V56h50v32h70V68h20V58h14v10h20v20h66V78h40V62h56v26h50V70h26V46h8v24h26v18h80V76h36V58h56v30h60V72h30V64h10v8h30v16h60V80h40V60h50v28h70V70h30V54h6v16h24v18h60V74h50V92h20v48z"/></svg>
   <div class="tsTop">
+    <div class="tsBrand"><img class="arclLogo tsLogo" alt="" /></div>
     <div class="tsKicker">THE TOSS</div>
     <div class="tsWait" id="tsWait"></div>
     <div class="tsResult" id="tsResult">
@@ -306,13 +343,14 @@
       <div class="tsDec" id="tsDec"></div>
     </div>
   </div>
+  <div class="tsFoot">ARCL &nbsp;•&nbsp; AMRITSAR ROOFTOP CRICKET LEAGUE</div>
   <div class="tsStage">
     <div class="coinGlow"></div>
     <div class="tsShadow" id="tsShadow"></div>
     <div class="coinArc" id="coinArc">
       <div class="coin" id="coin">
-        <div class="face front"><div class="inner"><div class="badge" id="cfA"></div></div></div>
-        <div class="face back"><div class="inner"><div class="badge" id="cfB"></div></div></div>
+        <div class="face front"><div class="inner"><div class="badge" id="cfA"></div></div><svg class="rim" viewBox="0 0 200 200"><defs><path id="rimA" d="M100,100 m-87,0 a87,87 0 1,1 174,0 a87,87 0 1,1 -174,0"/></defs><text><textPath href="#rimA" startOffset="0">ARCL ★ AMRITSAR ROOFTOP CRICKET LEAGUE ★ ARCL ★</textPath></text></svg></div>
+        <div class="face back"><div class="inner"><div class="badge" id="cfB"></div></div><svg class="rim" viewBox="0 0 200 200"><defs><path id="rimB" d="M100,100 m-87,0 a87,87 0 1,1 174,0 a87,87 0 1,1 -174,0"/></defs><text><textPath href="#rimB" startOffset="0">ARCL ★ AMRITSAR ROOFTOP CRICKET LEAGUE ★ ARCL ★</textPath></text></svg></div>
       </div>
     </div>
   </div>
@@ -326,11 +364,18 @@
     <div class="col" id="colB"></div>
   </div>
 </div>
+<div class="card" id="comingCard">
+  <div class="ctitle">UP NEXT</div>
+  <div class="cmTeams"><div class="cmTeam" id="cmA"></div><div class="cmVs">VS</div><div class="cmTeam" id="cmB"></div></div>
+  <div class="cmLine" id="cmLine"></div>
+  <div class="spon"></div>
+</div>
 <div class="card" id="resultCard">
   <div class="ctitle">MATCH RESULT</div>
   <div class="csub resWin" id="resWin"></div>
   <div class="cols" id="resTeams"></div>
   <div class="perf" id="resPerf"></div>
+  <div class="worm" id="resWorm"></div>
 </div>
 <div class="card" id="breakCard">
   <div class="ctitle">INNINGS BREAK</div>
@@ -338,6 +383,7 @@
   <div class="bigscore" id="bkScore"></div>
   <div class="perf" id="bkPerf"></div>
   <div class="target" id="bkTarget"></div>
+  <div class="spon"></div>
 </div>
 
 <script type="module">
@@ -361,12 +407,24 @@ const qs = new URLSearchParams(location.search);
 const DEBUG = qs.has("debug");
 if (qs.get("pos") === "top") document.body.classList.add("top");
 
+const ARCL_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400"><defs><linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1b8"/><stop offset=".45" stop-color="#fbbf24"/><stop offset="1" stop-color="#b45309"/></linearGradient><radialGradient id="navy" cx=".5" cy=".35" r=".8"><stop offset="0" stop-color="#24336e"/><stop offset="1" stop-color="#070b1c"/></radialGradient><radialGradient id="ball" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#ef4444"/><stop offset=".6" stop-color="#b91c1c"/><stop offset="1" stop-color="#7f1d1d"/></radialGradient><radialGradient id="halo" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fbbf24" stop-opacity=".55"/><stop offset="1" stop-color="#fbbf24" stop-opacity="0"/></radialGradient><clipPath id="inside"><circle cx="200" cy="200" r="164"/></clipPath><path id="arcTop" d="M52,200 A148,148 0 0 1 348,200"/></defs><circle cx="200" cy="200" r="194" fill="url(#gold)"/><circle cx="200" cy="200" r="184" fill="#0a1030"/><circle cx="200" cy="200" r="176" fill="url(#navy)"/><circle cx="200" cy="200" r="168" fill="none" stroke="url(#gold)" stroke-width="2"/><text font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="800" letter-spacing="2.4" fill="#fbbf24" text-anchor="middle"><textPath href="#arcTop" startOffset="50%">AMRITSAR ROOFTOP CRICKET LEAGUE</textPath></text><g clip-path="url(#inside)"><!-- skyline of rooftops --><g fill="#0f1840" stroke="#fbbf24" stroke-width="1.6" stroke-opacity=".75"><rect x="30" y="296" width="56" height="90"/><rect x="84" y="276" width="44" height="110"/><rect x="126" y="300" width="54" height="86"/><rect x="178" y="312" width="44" height="74"/><rect x="222" y="298" width="36" height="88"/><path d="M258,286 H298 V386 H258 Z"/><rect x="298" y="302" width="46" height="84"/><rect x="342" y="284" width="44" height="102"/><!-- dome --><path d="M262,286 Q278,244 294,286 Z" fill="#fbbf24" stroke="none"/><path d="M278,266 V254" stroke="#fbbf24" stroke-width="2.4" stroke-opacity="1"/><circle cx="278" cy="251" r="2.8" fill="#fbbf24" stroke="none"/><!-- water tank on a rooftop --><rect x="94" y="252" width="24" height="22" rx="3"/><path d="M96,274 V280 M116,274 V280" stroke-width="2.4"/><path d="M94,252 L106,243 L118,252" /></g><!-- windows --><g fill="#fbbf24" fill-opacity=".7"><rect x="42" y="310" width="7" height="9"/><rect x="58" y="310" width="7" height="9"/><rect x="42" y="332" width="7" height="9"/><rect x="58" y="332" width="7" height="9"/><rect x="96" y="294" width="7" height="9"/><rect x="110" y="294" width="7" height="9"/><rect x="96" y="318" width="7" height="9"/><rect x="110" y="318" width="7" height="9"/><rect x="140" y="316" width="7" height="9"/><rect x="156" y="316" width="7" height="9"/><rect x="190" y="326" width="7" height="9"/><rect x="204" y="326" width="7" height="9"/><rect x="232" y="314" width="7" height="9"/><rect x="270" y="304" width="7" height="9"/><rect x="284" y="304" width="7" height="9"/><rect x="310" y="318" width="7" height="9"/><rect x="326" y="318" width="7" height="9"/><rect x="354" y="302" width="7" height="9"/><rect x="368" y="302" width="7" height="9"/></g></g><!-- ball rising like a sun --><circle cx="200" cy="112" r="64" fill="url(#halo)"/><circle cx="200" cy="112" r="36" fill="url(#ball)" stroke="#450a0a" stroke-width="1.5"/><path d="M170,96 Q200,122 170,128" fill="none" stroke="#fde68a" stroke-width="2" stroke-dasharray="3 3.4"/><path d="M230,96 Q200,122 230,128" fill="none" stroke="#fde68a" stroke-width="2" stroke-dasharray="3 3.4"/><!-- wordmark --><text x="200" y="234" text-anchor="middle" font-family="Segoe UI, Arial Black, Arial, sans-serif" font-size="82" font-weight="900" letter-spacing="3"
+        fill="url(#gold)" stroke="#3b1d02" stroke-width="2.4" paint-order="stroke">ARCL</text></svg>`;
+const ARCL_LOGO = "data:image/svg+xml;utf8," + encodeURIComponent(ARCL_SVG);
+document.querySelectorAll(".arclLogo").forEach((el) => { el.src = ARCL_LOGO; });
+document.querySelectorAll(".card").forEach((c) => { const im = new Image(); im.className = "cardLogo"; im.alt = ""; im.src = ARCL_LOGO; c.insertBefore(im, c.firstChild); });
 [["logo", "logoL"], ["sponsor", "logoR"]].forEach(([k, id]) => {
-  const u = qs.get(k); if (!u) return;
+  let u = qs.get(k); if (!u) return;
+  if (u === "arcl") u = ARCL_LOGO;
   const el = document.getElementById(id);
   el.onload = () => { el.style.display = "block"; };
   el.onerror = () => { el.style.display = "none"; };
   el.src = u;
+});
+
+if (qs.get("sponsor")) document.querySelectorAll(".spon").forEach((el) => {
+  const sp = document.createElement("span"); sp.textContent = "PRESENTED BY";
+  const im = document.createElement("img"); im.alt = ""; im.onload = () => el.classList.add("on"); im.src = qs.get("sponsor");
+  el.appendChild(sp); el.appendChild(im);
 });
 
 function dbg(msg) {
@@ -537,7 +595,7 @@ function renderBreak(m, isTest, n, bpo, maxOv) {
   } else if (isTest && k === 3) {
     const t = testNums(m);
     const other = [m.teamA, m.teamB].find((x) => x && x.id !== inn.teamId);
-    tg.textContent = ((other && other.name) || "CHASING TEAM").toUpperCase() + " NEED " + t.target + " RUNS TO WIN";
+    tg.textContent = ((other && other.name) || "CHASING TEAM").toUpperCase() + " NEED " + t.target + " RUNS TO WIN" + (maxOv ? " IN " + maxOv + " OVERS" : "");
     tg.style.display = "inline-block";
   } else { tg.style.display = "none"; }
   return true;
@@ -628,12 +686,50 @@ function evBowlMilestone(name, t, w, r, ov) {
   return evCard(t >= 5 ? "5-WICKET HAUL" : t + " WICKETS", "red", name, w + " wickets for " + r + " runs in " + ov + " overs",
     '<div class="big">' + w + "-" + r + "<small>(" + ov + ")</small></div>", 5500);
 }
+function evFreeHit() {
+  return { ms: 2800, html: '<div class="evBig freehit"><div class="evBand"><div class="evWord">FREE HIT</div></div><div><div class="evSub">NEXT BALL \u00b7 ONLY RUN-OUT</div></div></div>' };
+}
+function evHat(name) {
+  return { ms: 4800, html: '<div class="evBig hat"><div class="evBand"><div class="evWord">HAT-TRICK!</div></div><div><div class="evSub">' + U(name) + "<b>3 IN 3 BALLS</b></div></div></div>" };
+}
 function evNewBat(name, score) {
   return evCard("NEW BATTER", "blue", name, "comes to the crease" + (score ? " at " + score : ""), "", 4200);
 }
 function evOver(overNo, runs, wkts, chips, bowler, fig, score) {
-  return evCard("OVER " + overNo, "", runs + " RUNS" + (wkts ? " \u00b7 " + wkts + " WKT" : ""), (bowler ? bowler + "  " + fig + "  \u00b7  " : "") + "SCORE " + score,
+  return evCard(runs >= 15 ? "BIG OVER" : runs === 0 ? "MAIDEN" : "OVER " + overNo, runs >= 15 ? "red" : runs === 0 ? "blue" : "", (runs === 0 ? "MAIDEN OVER" : runs + " RUNS") + (wkts ? " \u00b7 " + wkts + " WKT" : ""), (bowler ? bowler + "  " + fig + "  \u00b7  " : "") + "SCORE " + score,
     '<div class="big">' + esc(score) + '</div><div class="over">' + chips + "</div>", 5200);
+}
+
+// ---- chase / lead card, shown every 3 overs (limited-overs 2nd innings, Test 2nd/3rd/4th innings) ----
+const CHASE_EVERY = 3;
+function chaseCard(m, inn, n) {
+  const isTest = (m.matchFormat === "test") || (m.settings && m.settings.matchFormat === "test");
+  const bpo = num(m.settings && m.settings.ballsPerOver) || 6;
+  const maxOv = num(m.totalOvers) || num(m.settings && m.settings.maxOvers);
+  const runs = num(inn.totalRuns), wk = num(inn.totalWickets);
+  const played = num(inn.oversCompleted) * bpo + num(inn.ballsInCurrentOver);
+  let target = 0, info = "";
+  if (!isTest && n === 2) target = num(m.targetRuns) || num(m.innings1 && m.innings1.totalRuns) + 1;
+  if (isTest) {
+    const t = testNums(m);
+    if (n === 2) info = leadTrail(inn.teamName, runs - t.r1);
+    else if (n === 3) info = leadTrail(inn.teamName, (t.fo ? t.r2 : t.r1) + runs - (t.fo ? t.r1 : t.r2));
+    else if (n === 4) target = num(m.targetRuns) || t.target;
+  }
+  if (target > 0) {
+    const need = target - runs;
+    if (need <= 0) return null;
+    const left = maxOv ? Math.max(0, maxOv * bpo - played) : null;
+    if (left === 0) return null;
+    const sq = (inn.teamId === (m.teamA && m.teamA.id) ? m.playingSquadA : m.playingSquadB) || [];
+    const inHand = Math.max(0, (sq.length || 11) - 1 - wk);
+    const rrr = left ? " \u00b7 RRR " + ((need * bpo) / left).toFixed(2) : "";
+    return evCard("CHASE", "", "NEED " + need + (left !== null ? " OFF " + left + " BALLS" : " TO WIN"),
+      String(inn.teamName || "").toUpperCase() + " \u00b7 TARGET " + target + " \u00b7 " + inHand + " WKTS IN HAND" + rrr,
+      '<div class="big">' + runs + "-" + wk + "</div>", 5200);
+  }
+  if (info) return evCard(isTest ? "TEST" : "LEAD", "blue", info, "SCORE " + runs + "-" + wk, '<div class="big">' + runs + "-" + wk + "</div>", 4500);
+  return null;
 }
 
 function mkey(m) { return [m.id || m._docId || "", m.teamA && m.teamA.id, m.teamB && m.teamB.id, m.date || ""].join("|"); }
@@ -659,13 +755,14 @@ function detectEvents(m, inn, n) {
   Object.keys(inn.battingStats || {}).forEach((id) => { bat[id] = num(inn.battingStats[id].runs); });
   Object.keys(inn.bowlingStats || {}).forEach((id) => { bowl[id] = num(inn.bowlingStats[id].wickets); });
   const cur = { key, bl: balls.length, wk: num(inn.totalWickets), ov: num(inn.oversCompleted), bc: num(inn.ballsInCurrentOver),
-    pair, bat, bowl, bowler: m.currentBowlerId || "", awaitNew: false };
+    pair, bat, bowl, bowler: m.currentBowlerId || "", awaitNew: false, fh: !!m.isFreeHit };
   const p = trk; trk = cur;
   if (!p || p.key !== key) return;                       // first snapshot / new innings: nothing to announce
 
   const score = num(inn.totalRuns) + "-" + cur.wk;
   const bst = (id) => (inn.battingStats && inn.battingStats[id]) || {};
   let wicketShown = false;
+  if (cur.fh && !p.fh) pushEvent(evFreeHit());
 
   // --- the ball that was just bowled ---
   if (cur.bl > p.bl && cur.bl - p.bl <= 2) {
@@ -678,6 +775,10 @@ function detectEvents(m, inn, n) {
       const how = [b.wicketType, b.dismissalType, b.dismissal, b.howOut, s.dismissal, s.howOut, s.outDesc].find((v) => typeof v === "string" && v.trim());
       pushEvent(evWicket(short(playerName(m, outId, inn)), num(s.runs) + " (" + num(s.balls) + ")", how || "", short(playerName(m, p.bowler, inn)), score));
       wicketShown = true;
+      const l3 = balls.filter((x) => x.extraType !== "wide" && x.extraType !== "noBall").slice(-3);
+      const isRO = (x) => /run/i.test(String(x.wicketType || x.dismissalType || x.dismissal || ""));
+      if (l3.length === 3 && l3.every((x) => x.isWicket && !isRO(x)) && l3.every((x) => !x.bowlerId || x.bowlerId === l3[0].bowlerId))
+        pushEvent(evHat(short(playerName(m, p.bowler, inn))));
     } else if (bt === 6 || b.isSix) {
       const s = bst(p.pair[0]); pushEvent(evBoundary("six", short(playerName(m, p.pair[0], inn)), p.pair[0] ? num(s.runs) + " (" + num(s.balls) + ")" : ""));
     } else if (bt === 4 || b.isFour) {
@@ -721,7 +822,55 @@ function detectEvents(m, inn, n) {
     const bw = (inn.bowlingStats && inn.bowlingStats[p.bowler]) || null;
     pushEvent(evOver(cur.ov, runs, wk, chipHtml(list), short(playerName(m, p.bowler, inn)),
       bw ? num(bw.wickets) + "-" + num(bw.runs) + " (" + num(bw.overs) + "." + num(bw.balls) + ")" : "", score));
+    if (cur.ov % CHASE_EVERY === 0) { const c = chaseCard(m, inn, n); if (c) pushEvent(c); }
   }
+}
+
+// ================= UP NEXT CARD =================
+function renderComing(m, isTest, maxOv) {
+  [["cmA", m.teamA], ["cmB", m.teamB]].forEach(([id, t]) => {
+    const look = teamLook(m, t && t.id, t && t.name), box = $(id);
+    box.style.setProperty("--c", look.color);
+    box.innerHTML = '<div class="badge"></div><div class="nm">' + esc((t && t.name) || look.badge) + "</div>";
+    const b = box.querySelector(".badge");
+    setLogo(b, look); b.style.background = look.logoUrl ? "#fff" : look.color;
+  });
+  const line = isTest ? "TEST MATCH" + (maxOv ? " \u00b7 " + maxOv + " OVERS AN INNINGS" : "") : (maxOv ? maxOv + " OVERS MATCH" : "");
+  $("cmLine").textContent = line; $("cmLine").style.display = line ? "inline-block" : "none";
+}
+
+// ================= RUN-RATE WORM =================
+function wormSvg(m) {
+  const W = 1000, H = 128, pl = 34, pb = 20, pt = 8, pr = 10, bpo = num(m.settings && m.settings.ballsPerOver) || 6;
+  const lines = []; let maxX = 1, maxY = 1;
+  [1, 2].forEach((k) => {
+    const i = m["innings" + k];
+    if (!i || !Array.isArray(i.balls) || !i.balls.length) return;
+    const pts = [[0, 0]], wk = []; let cum = 0, legal = 0;
+    i.balls.forEach((b) => {
+      cum += num(b.runsBat) + num(b.extraRuns);
+      if (b.extraType !== "wide" && b.extraType !== "noBall") legal++;
+      const x = legal / bpo; pts.push([x, cum]); if (b.isWicket) wk.push([x, cum]);
+    });
+    maxX = Math.max(maxX, pts[pts.length - 1][0]); maxY = Math.max(maxY, cum);
+    lines.push({ pts, wk, color: teamLook(m, i.teamId, i.teamName).color, name: i.teamName || "" });
+  });
+  if (!lines.length) return "";
+  const maxOv = num(m.totalOvers) || num(m.settings && m.settings.maxOvers); if (maxOv) maxX = Math.max(maxX, maxOv);
+  const sx = (x) => pl + (x / maxX) * (W - pl - pr), sy = (y) => H - pb - (y / maxY) * (H - pb - pt);
+  let g = "";
+  for (let t = 0; t <= 4; t++) {
+    const y = sy(maxY * t / 4);
+    g += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y + '" y2="' + y + '" stroke="rgba(255,255,255,.12)"/><text x="' + (pl - 6) + '" y="' + (y + 4) + '" text-anchor="end" font-size="12" fill="#94a3b8">' + Math.round(maxY * t / 4) + "</text>";
+  }
+  const step = maxX > 20 ? 5 : maxX > 10 ? 2 : 1;
+  for (let o = 0; o <= maxX; o += step) g += '<text x="' + sx(o) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="12" fill="#94a3b8">' + o + "</text>";
+  lines.forEach((l) => {
+    g += '<polyline fill="none" stroke="' + l.color + '" stroke-width="3.5" stroke-linejoin="round" points="' + l.pts.map((q) => sx(q[0]).toFixed(1) + "," + sy(q[1]).toFixed(1)).join(" ") + '"/>';
+    l.wk.forEach((w) => { g += '<circle cx="' + sx(w[0]).toFixed(1) + '" cy="' + sy(w[1]).toFixed(1) + '" r="5" fill="#dc2626" stroke="#fff" stroke-width="1.5"/>'; });
+  });
+  const legend = lines.map((l) => '<span><i style="background:' + l.color + '"></i>' + esc(l.name) + "</span>").join("");
+  return '<div class="wormT">RUN RATE WORM</div><svg viewBox="0 0 ' + W + " " + H + '">' + g + '</svg><div class="wormL">' + legend + "</div>";
 }
 
 // ================= MATCH RESULT CARD =================
@@ -788,13 +937,14 @@ function renderResult(m) {
   if (bb && bb.playerName && num(bb.runs) > 0) { html += bx("TOP BATTER", bb.playerName, esc(num(bb.runs) + " (" + num(bb.balls) + ")")); cols++; }
   if (bw && bw.playerName && num(bw.wickets) > 0) { html += bx("TOP BOWLER", bw.playerName, esc(num(bw.wickets) + "-" + num(bw.runs))); cols++; }
   $("resPerf").innerHTML = html;
+  const wh = wormSvg(m); $("resWorm").innerHTML = wh; $("resWorm").style.display = wh ? "block" : "none";
   $("resPerf").style.gridTemplateColumns = "repeat(" + Math.max(cols, 1) + ", 1fr)";
 }
 
 function render(m) {
   const wrap = $("wrap");
-  const tossCard = $("tossCard"), breakCard = $("breakCard"), resultCard = $("resultCard");
-  tossCard.classList.remove("on"); breakCard.classList.remove("on"); resultCard.classList.remove("on");
+  const tossCard = $("tossCard"), breakCard = $("breakCard"), resultCard = $("resultCard"), comingCard = $("comingCard");
+  tossCard.classList.remove("on"); breakCard.classList.remove("on"); resultCard.classList.remove("on"); comingCard.classList.remove("on");
   lastM = m;
   if (!m) { wrap.classList.remove("on"); return; }
 
@@ -803,6 +953,12 @@ function render(m) {
   const inn = m["innings" + n] || m.innings1;
   const bpo = num(m.settings && m.settings.ballsPerOver) || 6;
   const maxOv = num(m.totalOvers) || num(m.settings && m.settings.maxOvers);
+  // UP NEXT: match is set up, but no playing XI yet
+  if (m.status === "setup" && !hasSquad(m)) {
+    clearEvents(); trk = null;
+    renderComing(m, isTest, maxOv);
+    comingCard.classList.add("on"); wrap.classList.remove("on"); return;
+  }
   if (!inn) { wrap.classList.remove("on"); return; }
 
   // 0) match finished: result card
@@ -939,8 +1095,8 @@ function pickMatch(list) {
   if (fin.length && !qs.has("noresult")) return fin[0];
   const day = todayStr();
   const next = list
-    .filter((m) => m.status === "setup" && hasSquad(m) && String(m.date || "").slice(0, 10) === day)
-    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    .filter((m) => m.status === "setup" && String(m.date || "").slice(0, 10) === day)
+    .sort((a, b) => (hasSquad(b) ? 1 : 0) - (hasSquad(a) ? 1 : 0) || String(a.date).localeCompare(String(b.date)));
   return next[0] || null;
 }
 
@@ -1035,8 +1191,12 @@ if (DEMO) {
   const toss11 = Object.assign({}, toss, { playingSquadA: A.players.slice(0, 11).map((p) => p.id), playingSquadB: B.players.slice(0, 11).map((p) => p.id) });
   const brk2 = Object.assign({}, t2, { status: "innings_break", currentInningsNumber: 3, innings2: Object.assign({}, t2.innings2, { totalRuns: 100, totalWickets: 10 }) });
   const tossB = Object.assign({}, toss, { tossWinnerTeamId: "tB", tossDecision: "bowl" });
+  const gen = (total, ov, wk) => { let r = total, b = [], seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    for (let o = 0; o < ov; o++) for (let k = 0; k < 6; k++) { const x = Math.min(r, Math.round(rnd() * (total / (ov * 6)) * 2)); r -= x; b.push({ overNumber: o, runsBat: x, extraRuns: 0, extraType: "none", isWicket: false }); }
+    b[b.length - 1].runsBat += r; for (let i = 0; i < wk; i++) b[Math.floor((i + 1) * b.length / (wk + 1))].isWicket = true; return b; };
   const done = Object.assign({}, chase, { status: "completed", manOfTheMatch: "Simranjit Singh",
-    innings2: Object.assign({}, chase.innings2, { totalRuns: 119, totalWickets: 6, oversCompleted: 15, ballsInCurrentOver: 0 }) });
+    innings1: Object.assign({}, chase.innings1, { balls: gen(127, 15, 3) }),
+    innings2: Object.assign({}, chase.innings2, { totalRuns: 119, totalWickets: 6, oversCompleted: 15, ballsInCurrentOver: 0, balls: gen(119, 15, 6) }) });
   const evDemos = {
     evfour: () => evBoundary("four", "Simranjit Singh", "38 (37)"),
     evsix: () => evBoundary("six", "Lucky Kumar", "22 (7)"),
@@ -1046,8 +1206,16 @@ if (DEMO) {
     evnew: () => evNewBat("Prince Verma", "82-5"),
     evover: () => evOver(9, 12, 1, chipHtml(balls(8, [{ r: 4 }, { r: 1 }, { w: true }, { x: "wide", e: 1 }, { r: 6 }, { r: 0 }, { r: 1 }])), "Karanveer S", "3-18 (2.0)", "82-5"),
   };
+  Object.assign(evDemos, {
+    evfree: () => evFreeHit(),
+    evhat: () => evHat("Karanveer Singh"),
+    evmaiden: () => evOver(8, 0, 0, chipHtml(balls(7, [{ r: 0 }, { r: 0 }, { r: 0 }, { r: 0 }, { r: 0 }, { r: 0 }])), "Karanveer S", "3-18 (3.0)", "82-5"),
+    evbig: () => evOver(9, 18, 0, chipHtml(balls(8, [{ r: 6 }, { r: 4 }, { r: 6 }, { r: 1 }, { r: 0 }, { r: 1 }])), "Karanveer S", "3-36 (3.0)", "100-5"),
+  });
   if (evDemos[DEMO]) window.addEventListener("load", () => { render(live); setTimeout(() => pushEvent(evDemos[DEMO]()), 900); });
-  const pick = { live, chase, toss, tossB, result: done, break: brk, test2: t2, test3: t3, test4: t4, toss5, toss11, testbreak: brk2 }[DEMO];
+  const coming = Object.assign({}, toss, { playingSquadA: [], playingSquadB: [] });
+  if (DEMO === "evchase") window.addEventListener("load", () => { render(t4); setTimeout(() => pushEvent(chaseCard(t4, t4.innings4, 4)), 900); });
+  const pick = { coming, live, chase, toss, tossB, result: done, break: brk, test2: t2, test3: t3, test4: t4, toss5, toss11, testbreak: brk2 }[DEMO];
   if (pick) { window.addEventListener("load", () => render(pick)); }
 } else {
   start();
