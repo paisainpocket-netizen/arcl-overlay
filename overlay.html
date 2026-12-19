@@ -155,6 +155,14 @@
   .col { background: rgba(255,255,255,.05); border-radius: 1vw; padding: 1.2vw 1.6vw; border-top: .35vw solid var(--c, #3b82f6); }
   .chead { display: flex; align-items: center; gap: 1vw; margin-bottom: .9vw; }
   .chead .badge { width: 3.2vw; height: 3.2vw; background: var(--c, #3b82f6); }
+  #tossCard .col .chead { display: none; }
+  .vsRow { display: flex; align-items: center; justify-content: center; gap: 2.4vw; margin-top: 1vw; }
+  .vsT { display: flex; align-items: center; gap: 1.2vw; flex: 1; }
+  .vsT.r { flex-direction: row-reverse; }
+  .vsT .badge { width: 5.2vw; height: 5.2vw; flex: none; font-size: 1.8vw; }
+  .vsT .nm { font-size: 2.4vw; font-weight: 900; text-transform: uppercase; }
+  .vsT.r .nm { text-align: right; }
+  .vsMid { font-size: 1.6vw; font-weight: 900; color: #1f2937; background: linear-gradient(90deg,#b45309,#f59e0b); border-radius: 99vw; padding: .4vw 1.4vw; letter-spacing: .15vw; }
   .chead .nm { font-size: 1.9vw; font-weight: 900; text-transform: uppercase; }
   .plist { list-style: none; columns: 1; }
   .plist li { font-weight: 800; text-transform: uppercase; padding: .22vw 0; border-bottom: .06vw solid rgba(255,255,255,.08); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -283,14 +291,23 @@
   .cmTeam .badge.emoji { font-size: 5vw; }
   .cmTeam .nm { font-size: 2.4vw; font-weight: 900; text-transform: uppercase; text-align: center; line-height: 1.1; }
   .cmVs { font-size: 3.6vw; font-weight: 900; color: var(--gold); font-style: italic; }
-  .nextPromo { margin: 1.6vw auto 0; display: none; padding: .7vw 2.2vw; border-radius: 99vw; border: .12vw solid #f59e0b; background: rgba(245,158,11,.12); color: #fde68a; font-size: 1.5vw; font-weight: 800; letter-spacing: .12vw; text-transform: uppercase; text-align: center; width: fit-content; }
-  .nextPromo { align-items: center; justify-content: center; gap: 1.4vw; }
-  .nextPromo b { color: #fbbf24; }
-  .pTeam { display: inline-flex; align-items: center; gap: .8vw; }
-  .pb { width: 3vw !important; height: 3vw !important; min-width: 3vw; font-size: 1.1vw !important; flex: none; }
-  .pTag { color: #fde68a; opacity: .8; }
-  .pVs { color: #9ca3af; font-size: .9em; }
-  .pTime { background: #f59e0b; color: #111827; padding: .2vw 1vw; border-radius: 99vw; }
+  .nextPromo { display: none; flex-direction: column; align-items: center; gap: .6vw; margin: 1.4vw auto 0; padding: 1vw 2.4vw 1.1vw; width: fit-content; max-width: 94%; border-radius: 1.4vw; border: .14vw solid #f59e0b; background: linear-gradient(180deg, rgba(245,158,11,.20), rgba(245,158,11,.05)); position: relative; overflow: hidden; animation: pIn .7s cubic-bezier(.2,.9,.3,1.2) both; }
+  .nextPromo::after { content: ""; position: absolute; top: 0; bottom: 0; width: 14vw; left: -20vw; background: linear-gradient(100deg, transparent, rgba(255,255,255,.28), transparent); transform: skewX(-18deg); animation: pShine 3.2s ease-in-out 1.2s infinite; }
+  .pTop { display: flex; align-items: center; gap: 1.2vw; }
+  .pHead { font-size: 2vw; font-weight: 900; letter-spacing: .28vw; text-transform: uppercase; background: linear-gradient(90deg,#fde68a,#f59e0b,#fde68a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .pNo { font-size: 1.1vw; font-weight: 800; letter-spacing: .15vw; color: #111827; background: #f59e0b; border-radius: 99vw; padding: .2vw 1vw; }
+  .pRow { display: flex; align-items: center; justify-content: center; gap: 1.6vw; }
+  .pTeam { display: inline-flex; align-items: center; gap: 1vw; animation: pL .8s cubic-bezier(.2,.9,.3,1) .25s both; }
+  .pTeam.r { flex-direction: row-reverse; animation-name: pR; }
+  .pTeam b { font-size: 2.2vw; font-weight: 900; color: #fff; text-transform: uppercase; letter-spacing: .06vw; }
+  .pb { width: 6.2vw !important; height: 6.2vw !important; min-width: 6.2vw; font-size: 2vw !important; flex: none; border: .25vw solid #fbbf24; box-shadow: 0 0 1.6vw rgba(251,191,36,.55); animation: pGlow 2.2s ease-in-out infinite; }
+  .pVs { font-size: 2.4vw; font-weight: 900; color: #111827; background: linear-gradient(90deg,#b45309,#f59e0b); border-radius: 99vw; padding: .4vw 1.5vw; animation: pPop .6s cubic-bezier(.2,1.6,.4,1) .7s both; }
+  @keyframes pIn { from { opacity: 0; transform: translateY(2vw) scale(.96); } to { opacity: 1; transform: none; } }
+  @keyframes pL { from { opacity: 0; transform: translateX(-9vw); } to { opacity: 1; transform: none; } }
+  @keyframes pR { from { opacity: 0; transform: translateX(9vw); } to { opacity: 1; transform: none; } }
+  @keyframes pPop { from { opacity: 0; transform: scale(.2); } to { opacity: 1; transform: none; } }
+  @keyframes pShine { 0% { left: -20vw; } 55%, 100% { left: 110vw; } }
+  @keyframes pGlow { 0%, 100% { box-shadow: 0 0 1vw rgba(251,191,36,.35); } 50% { box-shadow: 0 0 2.2vw rgba(251,191,36,.85); } }
   .cmLine { margin-top: 2vw; display: inline-block; padding: .6vw 2.2vw; border-radius: 99vw; background: linear-gradient(90deg, #b45309, #f59e0b); color: #111827; font-size: 1.6vw; font-weight: 900; letter-spacing: .15vw; text-transform: uppercase; }
 
   /* FREE HIT / HAT-TRICK banners */
@@ -367,13 +384,14 @@
 <div class="card" id="tossCard">
   <div class="ctitle" id="tossTitle">TOSS &amp; PLAYING XI</div>
   <div class="csub" id="tossLine"></div>
+  <div class="vsRow" id="vsRow"></div>
   <div class="cols">
     <div class="col" id="colA"></div>
     <div class="col" id="colB"></div>
   </div>
 </div>
 <div class="card" id="comingCard">
-  <div class="ctitle">UP NEXT</div>
+  <div class="ctitle" id="cmTitle">UP NEXT</div>
   <div class="cmTeams"><div class="cmTeam" id="cmA"></div><div class="cmVs">VS</div><div class="cmTeam" id="cmB"></div></div>
   <div class="cmLine" id="cmLine"></div>
   <div class="spon"></div>
@@ -569,6 +587,9 @@ function renderToss(m) {
     });
     col.appendChild(ul);
   };
+  const vs = (tm, cls) => { const lk = teamLook(m, tm && tm.id, tm && tm.name); return '<div class="vsT ' + cls + '"><div class="badge"></div><div class="nm">' + esc((tm && tm.name) || lk.badge) + "</div></div>"; };
+  $("vsRow").innerHTML = vs(m.teamA, "") + '<div class="vsMid">VS</div>' + vs(m.teamB, "r");
+  [[m.teamA, 0], [m.teamB, 1]].forEach(([tm, i]) => { const b = $("vsRow").querySelectorAll(".badge")[i], lk = teamLook(m, tm && tm.id, tm && tm.name); setLogo(b, lk); b.style.background = lk.logoUrl ? "#fff" : lk.color; });
   fill("colA", m.teamA, m.playingSquadA, m.captainA, m.keeperA);
   fill("colB", m.teamB, m.playingSquadB, m.captainB, m.keeperB);
 }
@@ -848,17 +869,26 @@ function fmtTime(d) {
   let h = +mt[1]; const ap = h >= 12 ? "PM" : "AM"; h = h % 12 || 12;
   return h + ":" + mt[2] + " " + ap;
 }
+let TODAY = [];           // today's matches (ids, earliest first)
+function dayName() { try { return new Date(todayStr() + "T12:00:00").toLocaleDateString("en-US", { weekday: "long" }).toUpperCase(); } catch (e) { return ""; } }
+function headWord(n) { return n === 2 ? "DOUBLE HEADER" : n === 3 ? "TRIPLE HEADER" : n + " MATCHES TODAY"; }
+function matchNo(m) { const k = TODAY.indexOf(m && (m._docId || m.id)); return k >= 0 ? k + 1 : 0; }
 function showPromo(id) {
   const el = $(id), nm = NEXT_PROMO;
-  if (!nm || !nm.teamA || !nm.teamB) { el.style.display = "none"; return; }
-  const t = fmtTime(nm.date);
-  const side = (tm, cls) => '<span class="pTeam"><span class="badge pb ' + cls + '"></span><b>' + esc(tm.name || "") + "</b></span>";
-  el.innerHTML = '<span class="pTag">NEXT MATCH</span>' + side(nm.teamA, "pa") + '<span class="pVs">VS</span>' + side(nm.teamB, "pb2") + (t ? '<span class="pTime">' + t + "</span>" : "");
-  [["pa", nm.teamA], ["pb2", nm.teamB]].forEach(([c, tm]) => {
-    const b = el.querySelector("." + c), look = teamLook(nm, tm.id, tm.name);
-    setLogo(b, look); b.classList.add("pb"); b.style.background = look.logoUrl ? "#fff" : look.color;
-  });
+  if (!nm || !nm.teamA || !nm.teamB) { el.style.display = "none"; el.dataset.key = ""; return; }
+  const n = TODAY.length, no = matchNo(nm);
+  const head = n >= 2 ? headWord(n) + " " + dayName() : "NEXT MATCH";
+  const key = [head, no, nm.teamA.id, nm.teamA.logoUrl || "", nm.teamB.id, nm.teamB.logoUrl || ""].join("|");
   el.style.display = "flex";
+  if (el.dataset.key === key) return;           // same promo: don't restart the animation
+  el.dataset.key = key;
+  const side = (tm, c, r) => '<span class="pTeam' + r + '"><span class="badge ' + c + '"></span><b>' + esc(tm.name || "") + "</b></span>";
+  el.innerHTML = '<div class="pTop"><span class="pHead">' + head + "</span>" + (n >= 2 && no ? '<span class="pNo">NEXT \u00b7 MATCH ' + no + " OF " + n + "</span>" : "") + "</div>" +
+    '<div class="pRow">' + side(nm.teamA, "pa", "") + '<span class="pVs">VS</span>' + side(nm.teamB, "pb2", " r") + "</div>";
+  [["pa", nm.teamA], ["pb2", nm.teamB]].forEach(([c, tm]) => {
+    const bd = el.querySelector("." + c), look = teamLook(nm, tm.id, tm.name);
+    setLogo(bd, look); bd.classList.add("pb"); bd.style.background = look.logoUrl ? "#fff" : look.color;
+  });
 }
 function findNext(list, cur) {
   if (!cur) return null;
@@ -875,6 +905,7 @@ function renderComing(m, isTest, maxOv) {
     const b = box.querySelector(".badge");
     setLogo(b, look); b.style.background = look.logoUrl ? "#fff" : look.color;
   });
+  { const n = TODAY.length, no = matchNo(m); $("cmTitle").textContent = n >= 2 ? headWord(n) + " " + dayName() + (no ? " \u00b7 MATCH " + no + " OF " + n : "") : "UP NEXT"; }
   const line = isTest ? "TEST MATCH" + (maxOv ? " \u00b7 " + maxOv + " OVERS AN INNINGS" : "") : (maxOv ? maxOv + " OVERS MATCH" : "");
   $("cmLine").textContent = line; $("cmLine").style.display = line ? "inline-block" : "none";
 }
@@ -1181,6 +1212,8 @@ async function start() {
         const seen = {}, list = [];
         listA.concat(listB).forEach((m) => { if (!seen[m._docId]) { seen[m._docId] = 1; list.push(m); } });
         const pm = pickMatch(list);
+        const dayS = todayStr();
+        TODAY = list.filter((x) => String(x.date || "").slice(0, 10) === dayS && x.status !== "abandoned").sort((a, b) => String(a.date).localeCompare(String(b.date))).map((x) => x._docId || x.id);
         NEXT_PROMO = findNext(list, pm);
         render(pm);
         dbg(list.length ? "" : "no live match right now (waiting)");
@@ -1255,7 +1288,8 @@ if (DEMO) {
     evbig: () => evOver(9, 18, 0, chipHtml(balls(8, [{ r: 6 }, { r: 4 }, { r: 6 }, { r: 1 }, { r: 0 }, { r: 1 }])), "Karanveer S", "3-36 (3.0)", "100-5"),
   });
   if (evDemos[DEMO]) window.addEventListener("load", () => { render(live); setTimeout(() => pushEvent(evDemos[DEMO]()), 900); });
-  NEXT_PROMO = { teamA: { id: "x", name: "Royal Kings", color: "#10b981", shortName: "RK" }, teamB: { id: "y", name: "Amritsar Tigers", color: "#ef4444", shortName: "AT" }, date: todayStr() + " 16:30" };
+  TODAY = ["dm1", "dm2"];
+  NEXT_PROMO = { _docId: "dm2", teamA: { id: "x", name: "Royal Kings", color: "#10b981", shortName: "RK" }, teamB: { id: "y", name: "Amritsar Tigers", color: "#ef4444", shortName: "AT" }, date: todayStr() + " 16:30" };
   const coming = Object.assign({}, toss, { playingSquadA: [], playingSquadB: [] });
   if (DEMO === "evchase") window.addEventListener("load", () => { render(t4); setTimeout(() => pushEvent(chaseCard(t4, t4.innings4, 4)), 900); });
   const pick = { coming, live, chase, toss, tossB, result: done, break: brk, test2: t2, test3: t3, test4: t4, toss5, toss11, testbreak: brk2 }[DEMO];
