@@ -66,6 +66,13 @@
   .pship.on { display: block; }
   .pship b { color: var(--gold); font-weight: 900; }
 
+  .win { display: none; margin-left: auto; align-items: center; gap: .7vw; padding: .45vw 1.2vw; border-radius: 99vw; background: rgba(14,24,52,.96); border: .1vw solid rgba(251,191,36,.6); font-weight: 900; font-size: 1.3vw; letter-spacing: .05vw; text-transform: uppercase; box-shadow: 0 .3vw 1vw rgba(0,0,0,.45); }
+  .win.on { display: flex; }
+  .win.on + .chase { margin-left: .8vw; }
+  .win .wl { color: var(--muted); font-size: .95vw; letter-spacing: .12vw; }
+  .win .wbar { width: 11vw; height: 1vw; border-radius: 99vw; overflow: hidden; display: flex; background: #334155; }
+  .win .wbar i { display: block; height: 100%; transition: width .8s ease; }
+  .win b { font-weight: 900; }
   .chase {
     align-self: flex-end; margin-right: 2vw; margin-left: auto;
     display: none; align-items: center; gap: .8vw;
@@ -247,6 +254,10 @@
   .evSub { margin-top: 1.1vw; display: inline-block; padding: .6vw 2.2vw; border-radius: 99vw; background: rgba(5,9,22,.94); border: .14vw solid var(--ec); font-size: 1.9vw; font-weight: 800; text-transform: uppercase; letter-spacing: .06vw; }
   .evSub b { color: var(--gold); font-weight: 900; margin-left: .6vw; }
   .evSub i { font-style: normal; color: var(--muted); margin-left: .8vw; }
+  .evFlash { position: absolute; inset: 0; opacity: 0; animation: evFlash 1.5s ease-out both; background: radial-gradient(ellipse at 50% 38%, transparent 38%, var(--ec) 135%); }
+  .evFlash::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 9vw 1vw var(--ec); }
+  .evFlash.four { --ec: rgba(37,99,235,.75); } .evFlash.six { --ec: rgba(147,51,234,.8); } .evFlash.wicket { --ec: rgba(220,38,38,.8); } .evFlash.hat { --ec: rgba(124,58,237,.8); }
+  @keyframes evFlash { 0% { opacity: 0; } 12% { opacity: 1; } 100% { opacity: 0; } }
   @keyframes evPop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.3); } 100% { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
   @keyframes evOut { to { opacity: 0; transform: translate(-50%, -50%) scale(1.15); } }
 
@@ -290,6 +301,10 @@
   .cmTeam .badge { width: 9vw; height: 9vw; font-size: 3.2vw; }
   .cmTeam .badge.emoji { font-size: 5vw; }
   .cmTeam .nm { font-size: 2.4vw; font-weight: 900; text-transform: uppercase; text-align: center; line-height: 1.1; }
+  .cmTeam { animation: pL .8s cubic-bezier(.2,.9,.3,1) .2s both; } #cmB { animation-name: pR; }
+  .cmVs { animation: pPop .6s cubic-bezier(.2,1.6,.4,1) .6s both; }
+  .cmDots::after { content: ""; animation: cmDots 1.6s steps(4,end) infinite; }
+  @keyframes cmDots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75%, 100% { content: "..."; } }
   .cmVs { font-size: 3.6vw; font-weight: 900; color: var(--gold); font-style: italic; }
   .nextPromo { display: none; flex-direction: column; align-items: center; gap: .6vw; margin: 1.4vw auto 0; padding: 1vw 2.4vw 1.1vw; width: fit-content; max-width: 94%; border-radius: 1.4vw; border: .14vw solid #f59e0b; background: linear-gradient(180deg, rgba(245,158,11,.20), rgba(245,158,11,.05)); position: relative; overflow: hidden; animation: pIn .7s cubic-bezier(.2,.9,.3,1.2) both; }
   .nextPromo::after { content: ""; position: absolute; top: 0; bottom: 0; width: 14vw; left: -20vw; background: linear-gradient(100deg, transparent, rgba(255,255,255,.28), transparent); transform: skewX(-18deg); animation: pShine 3.2s ease-in-out 1.2s infinite; }
@@ -334,6 +349,7 @@
 <div class="wrap" id="wrap">
   <div class="pills">
     <div class="pship" id="pship"></div>
+    <div class="win" id="win"></div>
     <div class="chase" id="chase"><span id="chaseTxt"></span><span class="free" id="free" style="display:none">FREE HIT</span></div>
   </div>
   <div class="bar">
@@ -391,7 +407,7 @@
   </div>
 </div>
 <div class="card" id="comingCard">
-  <div class="ctitle" id="cmTitle">UP NEXT</div>
+  <div class="ctitle" id="cmTitle">STARTING SOON</div>
   <div class="cmTeams"><div class="cmTeam" id="cmA"></div><div class="cmVs">VS</div><div class="cmTeam" id="cmB"></div></div>
   <div class="cmLine" id="cmLine"></div>
   <div class="spon"></div>
@@ -698,13 +714,13 @@ const U = (t) => esc(String(t || "").toUpperCase());
 
 function evBoundary(kind, name, stat) {
   return { ms: 2800, html: '<div class="evBig ' + kind + '"><div class="evBand"><div class="evWord">' + (kind === "six" ? "SIX" : "FOUR") + '</div></div>' +
-    (name ? '<div><div class="evSub">' + U(name) + (stat ? "<b>" + esc(stat) + "</b>" : "") + "</div></div>" : "") + "</div>" };
+    (name ? '<div><div class="evSub">' + U(name) + (stat ? "<b>" + esc(stat) + "</b>" : "") + "</div></div>" : "") + '</div><div class="evFlash ' + kind + '"></div>' };
 }
 function evWicket(name, stat, how, bowler, score) {
   const bits = (how ? "<i>" + U(how) + "</i>" : "") + (bowler ? "<i>b " + U(bowler) + "</i>" : "");
   return { ms: 4200, html: '<div class="evBig wicket"><div class="evBand"><div class="evWord">WICKET!</div></div>' +
     '<div><div class="evSub">' + U(name) + (stat ? "<b>" + esc(stat) + "</b>" : "") + bits + "</div></div>" +
-    (score ? '<div style="margin-top:.8vw"><div class="evSub" style="font-size:1.5vw">' + esc(score) + "</div></div>" : "") + "</div>" };
+    (score ? '<div style="margin-top:.8vw"><div class="evSub" style="font-size:1.5vw">' + esc(score) + "</div></div>" : "") + '</div><div class="evFlash wicket"></div>' };
 }
 function evCard(tag, tagCls, title, line, right, ms) {
   return { ms: ms || 5000, html: '<div class="evCard"><div class="evTag ' + (tagCls || "") + '">' + esc(tag) + '</div><div class="evMain"><div class="evT">' + U(title) +
@@ -724,7 +740,7 @@ function evFreeHit() {
   return { ms: 2800, html: '<div class="evBig freehit"><div class="evBand"><div class="evWord">FREE HIT</div></div><div><div class="evSub">NEXT BALL \u00b7 ONLY RUN-OUT</div></div></div>' };
 }
 function evHat(name) {
-  return { ms: 4800, html: '<div class="evBig hat"><div class="evBand"><div class="evWord">HAT-TRICK!</div></div><div><div class="evSub">' + U(name) + "<b>3 IN 3 BALLS</b></div></div></div>" };
+  return { ms: 4800, html: '<div class="evBig hat"><div class="evBand"><div class="evWord">HAT-TRICK!</div></div><div><div class="evSub">' + U(name) + "<b>3 IN 3 BALLS</b></div></div></div>" + '<div class="evFlash hat"></div>' };
 }
 function evNewBat(name, score) {
   return evCard("NEW BATTER", "blue", name, "comes to the crease" + (score ? " at " + score : ""), "", 4200);
@@ -780,8 +796,10 @@ function partnership(inn) {
   return { runs, legal, has: balls.length > 0 };
 }
 
-let trk = null;
+let trk = null, LATEST = null;
+const NEWBAT_DELAY = 11000;   // 11 seconds
 function detectEvents(m, inn, n) {
+  LATEST = { m, inn, n };
   const key = mkey(m) + "#" + n;
   const balls = Array.isArray(inn.balls) ? inn.balls : [];
   const pair = [m.currentStrikerId || "", m.currentNonStrikerId || ""];
@@ -843,7 +861,15 @@ function detectEvents(m, inn, n) {
   let waiting = p.awaitNew || cur.wk > p.wk;
   const fresh = pair.filter((id) => id && p.pair.indexOf(id) < 0);
   if (waiting && fresh.length) {
-    fresh.forEach((id) => pushEvent(evNewBat(short(playerName(m, id, inn)), score)));
+    // NEW BATTER card is shown NEWBAT_DELAY ms later, so a scorer who changes the app's auto-picked batter in the meantime is announced correctly
+    const oldPair = p.pair.slice(), atKey = key, firstFresh = fresh.slice();
+    setTimeout(() => {
+      if (!LATEST || mkey(LATEST.m) + "#" + LATEST.n !== atKey) return;           // match / innings changed meanwhile
+      const lp = [LATEST.m.currentStrikerId || "", LATEST.m.currentNonStrikerId || ""];
+      let ids = lp.filter((id) => id && oldPair.indexOf(id) < 0);
+      if (!ids.length) ids = firstFresh;
+      ids.slice(0, 1).forEach((id) => pushEvent(evNewBat(short(playerName(LATEST.m, id, LATEST.inn)), num(LATEST.inn.totalRuns) + "-" + num(LATEST.inn.totalWickets))));
+    }, NEWBAT_DELAY);
     waiting = false;
   }
   cur.awaitNew = waiting;
@@ -905,7 +931,7 @@ function renderComing(m, isTest, maxOv) {
     const b = box.querySelector(".badge");
     setLogo(b, look); b.style.background = look.logoUrl ? "#fff" : look.color;
   });
-  { const n = TODAY.length, no = matchNo(m); $("cmTitle").textContent = n >= 2 ? headWord(n) + " " + dayName() + (no ? " \u00b7 MATCH " + no + " OF " + n : "") : "UP NEXT"; }
+  { const n = TODAY.length, no = matchNo(m); $("cmTitle").textContent = n >= 2 ? headWord(n) + " " + dayName() + (no ? " \u00b7 MATCH " + no + " OF " + n : "") : "STARTING SOON"; $("cmTitle").classList.toggle("cmDots", n < 2); }
   const line = isTest ? "TEST MATCH" + (maxOv ? " \u00b7 " + maxOv + " OVERS AN INNINGS" : "") : (maxOv ? maxOv + " OVERS MATCH" : "");
   $("cmLine").textContent = line; $("cmLine").style.display = line ? "inline-block" : "none";
 }
@@ -967,7 +993,7 @@ function resultInfo(m) {
       const r1 = num(m.innings1.totalRuns), r2 = num(m.innings2.totalRuns);
       if (r2 > r1) {
         const sq = (m.innings2.teamId === (m.teamA && m.teamA.id) ? m.playingSquadA : m.playingSquadB) || [];
-        const left = Math.max(0, (sq.length || 11) - 1 - num(m.innings2.totalWickets));
+        const left = Math.max(0, (num(m.settings && m.settings.maxWickets) || ((sq.length || 11) - 1)) - num(m.innings2.totalWickets));
         text = m.innings2.teamName + " WON BY " + left + (left === 1 ? " WICKET" : " WICKETS");
       } else if (r1 > r2) text = m.innings1.teamName + " WON BY " + (r1 - r2) + (r1 - r2 === 1 ? " RUN" : " RUNS");
       else text = "MATCH TIED";
@@ -1000,7 +1026,7 @@ function renderResult(m) {
   });
   const bb = allBat.sort((a, b) => num(b.runs) - num(a.runs))[0];
   const bw = allBowl.sort((a, b) => num(b.wickets) - num(a.wickets) || num(a.runs) - num(b.runs))[0];
-  const momRaw = [m.manOfTheMatch, m.playerOfTheMatch, m.mom, m.mvp].find((v) => v);
+  const momRaw = [m.result && m.result.playerOfTheMatch, m.manOfTheMatch, m.playerOfTheMatch, m.mom, m.mvp].find((v) => v);
   const momName = momRaw ? (typeof momRaw === "string" ? (nameOfPlayer(m, momRaw) || momRaw) : (momRaw.name || momRaw.playerName || "")) : "";
   const bx = (t, nm, v) => '<div class="pbox"><div class="t">' + t + '</div><div class="n">' + esc(short(nm)) + '</div><div class="v">' + v + "</div></div>";
   let html = "", cols = 0;
@@ -1012,6 +1038,34 @@ function renderResult(m) {
   $("resPerf").style.gridTemplateColumns = "repeat(" + Math.max(cols, 1) + ", 1fr)";
 }
 
+// Win-probability ESTIMATE for limited-overs chases (simple model: current run rate blended with the first innings rate, wickets in hand, balls left)
+function erf(x) { const t = 1 / (1 + 0.3275911 * Math.abs(x)); const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; }
+function winPct(m, inn, runs, wk, played, target, maxOv, bpo) {
+  const need = target - runs, left = maxOv * bpo - played;
+  if (need <= 0) return 100;
+  if (left <= 0) return 0;
+  const sq = (inn.teamId === (m.teamA && m.teamA.id) ? m.playingSquadA : m.playingSquadB) || [];
+  const wmax = Math.max(1, num(m.settings && m.settings.maxWickets) || ((sq.length || 11) - 1)), wleft = Math.max(0, wmax - wk);
+  if (wleft <= 0) return 0;
+  const i1 = m.innings1, b1 = i1 ? (num(i1.oversCompleted) * bpo + num(i1.ballsInCurrentOver)) : 0;
+  const prior = b1 > 0 ? num(i1.totalRuns) / b1 : 1;
+  const rate = (runs + prior * 12) / (played + 12);
+  const exp = rate * left * (0.6 + 0.4 * Math.sqrt(wleft / wmax));
+  const z = (exp - need) / (1.8 * Math.sqrt(left));
+  const p = 0.5 * (1 + erf(z / Math.SQRT2));
+  return Math.min(99, Math.max(1, Math.round(p * 100)));
+}
+function showWin(m, inn, n, target, runs, wk, played, maxOv, bpo, isTest) {
+  const el = $("win");
+  if (isTest || n !== 2 || !(target > 0) || !maxOv || ballsPlayedOf(inn) <= 0 || qs.has("nowin")) { el.classList.remove("on"); return; }
+  const pc = winPct(m, inn, runs, wk, played, target, maxOv, bpo), pb = 100 - pc;
+  const cl = teamLook(m, inn.teamId, inn.teamName);
+  const other = (m.teamA && m.teamA.id === inn.teamId) ? m.teamB : m.teamA;
+  const ol = teamLook(m, other && other.id, other && other.name);
+  const nm = (l) => esc(String(l.badge || "").slice(0, 4));
+  el.innerHTML = '<span class="wl">WIN % EST.</span><span style="color:' + cl.color + '">' + nm(cl) + " " + pc + '</span><span class="wbar"><i style="width:' + pc + "%;background:" + cl.color + '"></i><i style="width:' + pb + "%;background:" + ol.color + '"></i></span><span style="color:' + ol.color + '">' + pb + " " + nm(ol) + "</span>";
+  el.classList.add("on");
+}
 function render(m) {
   const wrap = $("wrap");
   const tossCard = $("tossCard"), breakCard = $("breakCard"), resultCard = $("resultCard"), comingCard = $("comingCard");
@@ -1138,6 +1192,7 @@ function render(m) {
   if (ps.has && (ps.runs > 0 || ps.legal > 0)) { pEl.innerHTML = "Partnership <b>" + ps.runs + "</b> (" + ps.legal + ")"; pEl.classList.add("on"); }
   else pEl.classList.remove("on");
 
+  showWin(m, inn, n, target, runs, wk, played, maxOv, bpo, isTest);
   detectEvents(m, inn, n);
   wrap.classList.add("on");
 }
