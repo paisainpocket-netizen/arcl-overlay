@@ -283,6 +283,21 @@
   .evR .big small { font-size: 1.2vw; color: var(--gold); margin-left: .4vw; }
   .evR .over { margin-top: .5vw; justify-content: flex-end; }
 
+
+  /* ---- NEW BATTER card with photo + career record ---- */
+  .evCard.nb { align-items: stretch; padding: 0; overflow: hidden; flex-direction: column; gap: 0; }
+  .nbTop { background: linear-gradient(90deg, #fbbf24, #b45309); color: #1a1200; font-weight: 900; letter-spacing: .25vw; font-size: 1.2vw; padding: .45vw 1.5vw; text-transform: uppercase; }
+  .nbBody { display: flex; gap: 1.8vw; padding: 1.2vw 1.6vw; align-items: center; }
+  .nbPh { flex: none; width: 10vw; height: 10vw; border-radius: 50%; border: .3vw solid var(--gold); background: #334155 center/cover no-repeat; display: flex; align-items: center; justify-content: center; font-size: 4vw; font-weight: 900; color: var(--gold); overflow: hidden; }
+  .nbInfo { flex: 1; min-width: 0; }
+  .nbName { font-size: 2.8vw; font-weight: 900; line-height: 1.05; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nbSub { margin: .3vw 0 .7vw; font-size: 1.25vw; font-weight: 700; color: var(--muted); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nbFmt { display: inline-block; background: var(--gold); color: #1a1200; font-weight: 900; font-size: 1vw; padding: .15vw .9vw; border-radius: 99vw; margin-bottom: .6vw; letter-spacing: .1vw; }
+  .nbGrid { display: grid; grid-template-columns: repeat(6, 1fr); gap: .6vw; }
+  .nbGrid div { background: rgba(255,255,255,.08); border-radius: .7vw; padding: .5vw .2vw; text-align: center; }
+  .nbGrid b { display: block; font-size: 2vw; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .nbGrid span { font-size: .85vw; font-weight: 700; color: var(--muted); letter-spacing: .08vw; }
+
   /* ================= MATCH RESULT CARD ================= */
   .resWin { font-size: 3.8vw; line-height: 1.1; margin-top: 1vw; }
   .resWin span { color: var(--gold); }
@@ -745,6 +760,40 @@ function evHat(name) {
 function evNewBat(name, score) {
   return evCard("NEW BATTER", "blue", name, "comes to the crease" + (score ? " at " + score : ""), "", 4200);
 }
+// ---- player profile (photo + career record) : read once per player, then cached. Never written. ----
+let PLAYER_GET = null;                       // set in start() once Firestore is ready
+const PCACHE = {};
+function getPlayerDoc(id) {
+  if (!id || !PLAYER_GET) return Promise.resolve(null);
+  if (!PCACHE[id]) PCACHE[id] = PLAYER_GET(id).catch(() => null);
+  return Promise.race([PCACHE[id], new Promise((r) => setTimeout(() => r(null), 2500))]);
+}
+function careerOf(pl) {
+  if (!pl) return null;
+  const f = pl.formatStats || {};
+  const ok = (x) => x && num(x.matches) > 0;
+  if (ok(f.test)) return { tag: "TEST", s: f.test };
+  if (ok(pl.stats)) return { tag: "CAREER", s: pl.stats };
+  return null;
+}
+function evNewBatRich(name, score, pl, teamName) {
+  const c = careerOf(pl), av = pl && typeof pl.avatar === "string" && pl.avatar.indexOf("data:") === 0 ? pl.avatar : "";
+  if (!c && !av) return evNewBat(name, score);
+  const ini = esc(String(name || "?").trim().split(/\s+/).map((w) => w.charAt(0)).join("").slice(0, 2).toUpperCase());
+  const ph = av ? '<div class="nbPh" style="background-image:url(' + "'" + av + "'" + ')"></div>' : '<div class="nbPh">' + ini + "</div>";
+  const hand = pl && pl.battingStyle ? String(pl.battingStyle) : "";
+  const sub = [teamName, hand, score ? "comes in at " + score : ""].filter(Boolean).join("  \u2022  ");
+  let grid = "";
+  if (c) {
+    const s = c.s, hs = num(s.highestScore) + (s.highestScoreNotOut ? "*" : "");
+    const avg = num(s.battingAverage) > 0 ? num(s.battingAverage).toFixed(1) : "-";
+    const box = (v, l) => "<div><b>" + esc(v) + "</b><span>" + l + "</span></div>";
+    grid = '<span class="nbFmt">' + c.tag + " RECORD</span>" + '<div class="nbGrid">' + box(num(s.matches), "MATCHES") + box(num(s.runs), "RUNS") + box(hs, "BEST") +
+      box(avg, "AVG") + box(num(s.fifties), "50s") + box(num(s.centuries), "100s") + "</div>";
+  }
+  return { ms: 6000, html: '<div class="evCard nb"><div class="nbTop">New Batter</div><div class="nbBody">' + ph +
+    '<div class="nbInfo"><div class="nbName">' + esc(name) + '</div><div class="nbSub">' + esc(sub) + "</div>" + grid + "</div></div></div>" };
+}
 function evOver(overNo, runs, wkts, chips, bowler, fig, score) {
   return evCard(runs >= 15 ? "BIG OVER" : runs === 0 ? "MAIDEN" : "OVER " + overNo, runs >= 15 ? "red" : runs === 0 ? "blue" : "", (runs === 0 ? "MAIDEN OVER" : runs + " RUNS") + (wkts ? " \u00b7 " + wkts + " WKT" : ""), (bowler ? bowler + "  " + fig + "  \u00b7  " : "") + "SCORE " + score,
     '<div class="big">' + esc(score) + '</div><div class="over">' + chips + "</div>", 5200);
@@ -797,7 +846,7 @@ function partnership(inn) {
 }
 
 let trk = null, LATEST = null;
-const NEWBAT_DELAY = 11000;   // 11 seconds
+let PENDING_NB = null;        // new batter waiting for his first ball
 function detectEvents(m, inn, n) {
   LATEST = { m, inn, n };
   const key = mkey(m) + "#" + n;
@@ -807,7 +856,7 @@ function detectEvents(m, inn, n) {
   Object.keys(inn.battingStats || {}).forEach((id) => { bat[id] = num(inn.battingStats[id].runs); });
   Object.keys(inn.bowlingStats || {}).forEach((id) => { bowl[id] = num(inn.bowlingStats[id].wickets); });
   const cur = { key, bl: balls.length, wk: num(inn.totalWickets), ov: num(inn.oversCompleted), bc: num(inn.ballsInCurrentOver),
-    pair, bat, bowl, bowler: m.currentBowlerId || "", awaitNew: false, fh: !!m.isFreeHit };
+    pair, bat, bowl, bowler: m.currentBowlerId || "", awaitNew: false, fh: !!m.isFreeHit, pr: partnership(inn).runs };
   const p = trk; trk = cur;
   if (!p || p.key !== key) return;                       // first snapshot / new innings: nothing to announce
 
@@ -846,10 +895,16 @@ function detectEvents(m, inn, n) {
   // --- batter milestones (50 / 100 / 150 / 200) ---
   Object.keys(bat).forEach((id) => {
     const before = p.bat[id] || 0, now = bat[id], s = bst(id);
-    const t = [200, 150, 100, 50].find((x) => before < x && now >= x);
+    const t = [200, 150, 100, 50, 24].find((x) => before < x && now >= x);
     if (t) pushEvent(evBatMilestone(short(playerName(m, id, inn)), t, now, num(s.balls),
       typeof s.fours === "number" ? s.fours : undefined, typeof s.sixes === "number" ? s.sixes : undefined));
   });
+  // --- partnership card: every 20 runs of the same partnership (no wicket in between) ---
+  if (cur.wk === p.wk && cur.pr >= 20 && Math.floor(cur.pr / 20) > Math.floor((p.pr || 0) / 20)) {
+    const pst = partnership(inn), a = short(playerName(m, pair[0], inn)), b2 = short(playerName(m, pair[1], inn));
+    if (a && b2) pushEvent(evCard("PARTNERSHIP", "blue", a + " & " + b2, pst.runs + " runs off " + pst.legal + " balls",
+      '<div class="big">' + pst.runs + "<small>(" + pst.legal + ")</small></div>", 5000));
+  }
   // --- bowler milestones (3 / 5 wickets) ---
   Object.keys(bowl).forEach((id) => {
     const before = p.bowl[id] || 0, now = bowl[id], s = (inn.bowlingStats && inn.bowlingStats[id]) || {};
@@ -861,16 +916,21 @@ function detectEvents(m, inn, n) {
   let waiting = p.awaitNew || cur.wk > p.wk;
   const fresh = pair.filter((id) => id && p.pair.indexOf(id) < 0);
   if (waiting && fresh.length) {
-    // NEW BATTER card is shown NEWBAT_DELAY ms later, so a scorer who changes the app's auto-picked batter in the meantime is announced correctly
-    const oldPair = p.pair.slice(), atKey = key, firstFresh = fresh.slice();
-    setTimeout(() => {
-      if (!LATEST || mkey(LATEST.m) + "#" + LATEST.n !== atKey) return;           // match / innings changed meanwhile
-      const lp = [LATEST.m.currentStrikerId || "", LATEST.m.currentNonStrikerId || ""];
-      let ids = lp.filter((id) => id && oldPair.indexOf(id) < 0);
-      if (!ids.length) ids = firstFresh;
-      ids.slice(0, 1).forEach((id) => pushEvent(evNewBat(short(playerName(LATEST.m, id, LATEST.inn)), num(LATEST.inn.totalRuns) + "-" + num(LATEST.inn.totalWickets))));
-    }, NEWBAT_DELAY);
+    // new batter is announced only when the FIRST BALL to him is bowled (scorer may still change the auto-picked batter before that)
+    PENDING_NB = { key, oldPair: p.pair.slice(), firstFresh: fresh.slice(), baseBl: cur.bl };
     waiting = false;
+  }
+  if (PENDING_NB && PENDING_NB.key === key && cur.bl > PENDING_NB.baseBl) {
+    const pn = PENDING_NB; PENDING_NB = null;
+    let ids = pair.filter((id) => id && pn.oldPair.indexOf(id) < 0);
+    if (!ids.length) ids = pn.firstFresh;
+    ids.slice(0, 1).forEach((id) => {
+      const nm = short(playerName(m, id, inn)), sc = num(inn.totalRuns) + "-" + num(inn.totalWickets), tn = inn.teamName || "";
+      getPlayerDoc(id).then((pl) => {
+        if (!LATEST || mkey(LATEST.m) + "#" + LATEST.n !== key) return;
+        pushEvent(pl ? evNewBatRich(nm, sc, pl, tn) : evNewBat(nm, sc));
+      }).catch(() => pushEvent(evNewBat(nm, sc)));
+    });
   }
   cur.awaitNew = waiting;
 
@@ -1254,6 +1314,7 @@ async function start() {
     const db = FIRESTORE_DATABASE_ID && FIRESTORE_DATABASE_ID !== "(default)"
       ? fs.getFirestore(app, FIRESTORE_DATABASE_ID) : fs.getFirestore(app);
 
+    PLAYER_GET = async (id) => { const sn = await fs.getDoc(fs.doc(db, "players", id)); return sn.exists() ? sn.data() : null; };
     const onErr = (e) => { dbg("Firestore error: " + (e && (e.code || e.message) || e)); };
     const wanted = qs.get("match");
     if (wanted) {
