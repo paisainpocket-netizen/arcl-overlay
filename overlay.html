@@ -704,6 +704,269 @@ function playToss(m) {
   setTimeout(() => { tossPlaying = false; if (lastM) render(lastM); }, 700 + 3500 + 5200 + 600);
 }
 
+// ---- commentary lines (copy of the app's commentary.ts) ----
+
+
+function generateCommentary(
+  ball,
+  strikerName,
+  bowlerName,
+  totalRuns,
+  totalWickets,
+  lang = 'en'
+) {
+  const { runsBat = 0, isWicket = false, wicketType, extraType = 'none', isFour = false, isSix = false, isFreeHit = false } = ball;
+
+  if (isWicket) {
+    switch (wicketType) {
+      case 'direct_roof_out':
+        if (lang === 'pa') return `ਵੱਡਾ ਸ਼ਾਟ, ਪਰ ਛੱਤ ਤੋਂ ਬਾਹਰ! ${strikerName} ਨਿਯਮ ਮੁਤਾਬਕ ਆਊਟ! (${totalRuns}/${totalWickets})`;
+        return `Big shot, but out of the roof! ${strikerName} is out under the rooftop rule! (${totalRuns}/${totalWickets})`;
+
+      case 'wall_catch':
+        if (lang === 'pa') return `ਗੇਂਦ ਕੰਧ ਨਾਲ ਟਕਰਾਈ, ਫੀਲਡਰ ਨੇ ਲਪਕ ਲਈ! ${strikerName} ਆਊਟ! (${totalRuns}/${totalWickets})`;
+        return `Ball hits the wall, the fielder snaps it up! ${strikerName} is out! (${totalRuns}/${totalWickets})`;
+
+      case 'bowled':
+        if (lang === 'pa') return `ਹਾਏ! ${strikerName} ਬਿਲਕੁਲ ਧੋਖਾ ਖਾ ਗਿਆ, ${bowlerName} ਨੇ ਸਟੰਪਾਂ ਖਿਲਾਰ ਦਿੱਤੀਆਂ! (${totalRuns}/${totalWickets})`;
+        return `Beaten all ends up! ${bowlerName} sends the stumps flying, ${strikerName} is bowled! (${totalRuns}/${totalWickets})`;
+
+      case 'caught':
+        if (lang === 'pa') return `ਵੱਡਾ ਸ਼ਾਟ ਖੇਡਣ ਦੀ ਕੋਸ਼ਿਸ਼, ਪਰ ਸਿੱਧਾ ਫੀਲਡਰ ਦੇ ਹੱਥਾਂ 'ਚ! ${strikerName} ਕੈਚ ਆਊਟ! (${totalRuns}/${totalWickets})`;
+        return `Went for the big shot, but straight into the fielder's hands! ${strikerName} is caught! (${totalRuns}/${totalWickets})`;
+
+      case 'runout':
+        if (lang === 'pa') return `ਦੋਹਾਂ ਬੱਲੇਬਾਜ਼ਾਂ 'ਚ ਕਨਫਿਊਜ਼ਨ! ਸਿੱਧੀ ਥਰੋਅ ਵਿਕਟ 'ਤੇ, ${strikerName} ਆਊਟ! (${totalRuns}/${totalWickets})`;
+        return `Mix-up between the batsmen! Direct hit on the stumps, ${strikerName} is run out! (${totalRuns}/${totalWickets})`;
+
+      case 'stumped':
+        if (lang === 'pa') return `ਸਟੰਪਡ! ${strikerName} ਕ੍ਰੀਜ਼ ਤੋਂ ਬਾਹਰ ਨਿਕਲ ਗਿਆ, ਕੀਪਰ ਨੇ ਮੌਕਾ ਨਹੀਂ ਖੁੰਝਾਇਆ! (${totalRuns}/${totalWickets})`;
+        return `Stumped! ${strikerName} was out of the crease, the keeper doesn't miss! (${totalRuns}/${totalWickets})`;
+
+      case 'lbw':
+        if (lang === 'pa') return `ਸਿੱਧੀ ਪੈਡ 'ਤੇ ਵੱਜੀ ਗੇਂਦ! ਜ਼ੋਰਦਾਰ ਅਪੀਲ ਤੇ ਅੰਪਾਇਰ ਨੇ ${strikerName} ਨੂੰ ਆਊਟ ਦੇ ਦਿੱਤਾ! (${totalRuns}/${totalWickets})`;
+        return `Struck right on the pad! Big appeal, and the umpire raises the finger — ${strikerName} is out LBW! (${totalRuns}/${totalWickets})`;
+
+      case 'hitwicket':
+        if (lang === 'pa') return `ਬਦਕਿਸਮਤੀ! ${strikerName} ਪਿੱਛੇ ਹਟਦੇ ਹੋਏ ਖੁਦ ਆਪਣੀ ਵਿਕਟ ਨਾਲ ਟਕਰਾ ਗਿਆ, ਹਿੱਟ ਵਿਕਟ ਆਊਟ! (${totalRuns}/${totalWickets})`;
+        return `Unlucky! ${strikerName} steps back and dislodges the bails, hit wicket! (${totalRuns}/${totalWickets})`;
+
+      default:
+        if (lang === 'pa') return `ਵਿਕਟ ਡਿੱਗੀ! ${strikerName} ਆਊਟ, ${bowlerName} ਨੂੰ ਵੱਡੀ ਸਫਲਤਾ! (${totalRuns}/${totalWickets})`;
+        return `Wicket! ${strikerName} is out, a big breakthrough for ${bowlerName}! (${totalRuns}/${totalWickets})`;
+    }
+  }
+
+  if (isSix) {
+    if (lang === 'pa') return `ਹਾਏ ਓਏ! ${strikerName} ਨੇ ਗੇਂਦ ਨੂੰ ਅਸਮਾਨ 'ਚ ਭੇਜ ਦਿੱਤਾ, ਛੱਕਾ ਵੱਜ ਗਿਆ ਵੀਰੋ!`;
+    return `Massive hit! ${strikerName} sends it soaring, that's a huge SIX!`;
+  }
+
+  if (isFour) {
+    if (lang === 'pa') return `ਸ਼ਾਨਦਾਰ ਸ਼ਾਟ! ${strikerName} ਨੇ ਗੈਪ ਲੱਭ ਲਿਆ, ਗੇਂਦ ਸਿੱਧੀ ਬਾਊਂਡਰੀ ਪਾਰ, ਚਾਰ ਦੌੜਾਂ!`;
+    return `Great shot! ${strikerName} finds the gap, races away to the boundary for FOUR!`;
+  }
+
+  if (extraType === 'wide') {
+    if (lang === 'pa') return `ਵਾਈਡ ਬਾਲ, ਇੱਕ ਦੌੜ ਵਾਧੂ।`;
+    return `Wide ball, one extra run.`;
+  }
+
+  if (extraType === 'noBall') {
+    if (lang === 'pa') return `ਨੋ ਬਾਲ! ਫ੍ਰੀ ਹਿੱਟ ਤਿਆਰ।`;
+    return `No ball! Free hit coming up.`;
+  }
+
+  if (runsBat === 0) {
+    if (lang === 'pa') return `ਵਧੀਆ ਗੇਂਦ, ਕੋਈ ਦੌੜ ਨਹੀਂ।`;
+    return `Good ball, no run.`;
+  }
+
+  if (runsBat === 1) {
+    if (lang === 'pa') return `${strikerName} ਨੇ ਇੱਕ ਦੌੜ ਲੈ ਲਈ।`;
+    return `${strikerName} takes a quick single.`;
+  }
+
+  if (runsBat === 2) {
+    if (lang === 'pa') return `ਚੰਗੀ ਪਲੇਸਿੰਗ! ${strikerName} ਨੇ ਦੋ ਦੌੜਾਂ ਚੁਰਾ ਲਈਆਂ।`;
+    return `Good placement! ${strikerName} picks up two runs.`;
+  }
+
+  if (runsBat === 3) {
+    if (lang === 'pa') return `ਬਹੁਤ ਵਧੀਆ ਦੌੜ! ${strikerName} ਤੇ ਸਾਥੀ ਨੇ ਤਿੰਨ ਦੌੜਾਂ ਪੂਰੀਆਂ ਕੀਤੀਆਂ!`;
+    return `Excellent running! ${strikerName} and partner complete three runs!`;
+  }
+
+  if (lang === 'pa') return `${bowlerName} ਵੱਲੋਂ ${strikerName} ਨੂੰ, ${runsBat} ਦੌੜਾਂ। ਸਕੋਰ: ${totalRuns}/${totalWickets}`;
+  return `${bowlerName} to ${strikerName}, ${runsBat} run(s) scored. Total: ${totalRuns}/${totalWickets}`;
+}
+
+// Batsman Under Pressure: 3 consecutive dot balls faced
+function getPressureBatsmanText(batterName, lang) {
+  if (lang === 'pa') return `ਹੁਣ ${batterName} ਲਈ ਗੱਲ ਔਖੀ ਹੋ ਗਈ, ਲਗਾਤਾਰ ਤਿੰਨ ਗੇਂਦਾਂ 'ਤੇ ਕੋਈ ਦੌੜ ਨਹੀਂ!`;
+  if (lang === 'hi') return `${batterName} अब दबाव में हैं! लगातार तीन डॉट बॉल खेल ली हैं, रन बनाना मुश्किल हो रहा है!`;
+  return `${batterName} is under pressure now, three dot balls in a row!`;
+}
+
+// Bowler Under Pressure: 3 boundaries conceded off this bowler
+function getPressureBowlerText(bowlerName, lang) {
+  if (lang === 'pa') return `ਕਪਤਾਨ ਪਰੇਸ਼ਾਨ! ${bowlerName} ਦੀ ਗੇਂਦਬਾਜ਼ੀ 'ਚ ਲਗਾਤਾਰ ਬਾਊਂਡਰੀਆਂ ਪੈ ਰਹੀਆਂ!`;
+  if (lang === 'hi') return `${bowlerName} अब दबाव में हैं! लगातार बाउंड्री लग रही हैं, कप्तान को कुछ सोचना होगा!`;
+  return `Captain is worried! ${bowlerName} keeps leaking boundaries!`;
+}
+
+// Hat-trick Celebration: bowler takes 3 wickets in a row
+function getHatTrickText(bowlerName, lang) {
+  if (lang === 'pa') return `ਹੈਟ੍ਰਿਕ! ${bowlerName} ਨੇ ਇਤਿਹਾਸ ਰਚ ਦਿੱਤਾ, ਤਿੰਨ ਗੇਂਦਾਂ ਤੇ ਤਿੰਨ ਵਿਕਟਾਂ!`;
+  if (lang === 'hi') return `हैट्रिक! हैट्रिक! हैट्रिक! ${bowlerName} ने कमाल कर दिया, लगातार तीन गेंदों पर तीन विकेट! क्या शानदार स्पेल है!`;
+  return `Hat-trick! ${bowlerName} makes history, three wickets in three balls!`;
+}
+
+// Maiden Over Special Announcement
+function getMaidenOverText(bowlerName, lang) {
+  if (lang === 'pa') return `ਕਿਆ ਬੋਲਿੰਗ ਕੀਤੀ ਹੈ, ${bowlerName} ਨੇ ਮੇਡਨ ਓਵਰ ਪਾ ਕੇ ਕਮਾਲ ਕਰ ਦਿੱਤਾ!`;
+  if (lang === 'hi') return `क्या बोलिंग की है, ${bowlerName} ने मेडन ओवर डालकर कमाल कर दिया!`;
+  return `Superb bowling! ${bowlerName} delivers a brilliant maiden over!`;
+}
+// Batsman reaches 50
+function getFiftyText(batterName, lang) {
+  if (lang === 'pa') return `ਸ਼ਾਬਾਸ਼! ${batterName} ਨੇ ਆਪਣਾ ਅਰਧ ਸੈਂਕੜਾ ਪੂਰਾ ਕਰ ਲਿਆ, ਪੂਰੇ ਪੰਜਾਹ ਦੌੜਾਂ!`;
+  if (lang === 'hi') return `${batterName} ने शानदार फिफ्टी पूरी कर ली! पूरे पचास रन, क्या बात है!`;
+  return `Fifty up for ${batterName}! A brilliant half-century!`;
+}
+
+// Batsman reaches 100
+function getHundredText(batterName, lang) {
+  if (lang === 'pa') return `ਕਮਾਲ ਹੋ ਗਿਆ! ${batterName} ਨੇ ਸੈਂਕੜਾ ਜੜ ਦਿੱਤਾ, ਪੂਰੀਆਂ ਸੌ ਦੌੜਾਂ!`;
+  if (lang === 'hi') return `सेंचुरी! सेंचुरी! ${batterName} ने शानदार शतक जड़ दिया, पूरे सौ रन!`;
+  return `Century! ${batterName} reaches a magnificent hundred!`;
+}
+
+// Bowler takes his 3rd wicket
+function getThreeWicketsText(bowlerName, lang) {
+  if (lang === 'pa') return `${bowlerName} ਨੇ ਤਿੰਨ ਵਿਕਟਾਂ ਲੈ ਲਈਆਂ, ਕਿਆ ਗੇਂਦਬਾਜ਼ੀ ਹੈ!`;
+  if (lang === 'hi') return `${bowlerName} ने तीन विकेट ले लिए, क्या गेंदबाजी है!`;
+  return `Three wickets for ${bowlerName}, what a spell!`;
+}
+
+// Bowler takes his 5th wicket
+function getFiveWicketsText(bowlerName, lang) {
+  if (lang === 'pa') return `ਪੰਜ ਵਿਕਟਾਂ! ${bowlerName} ਨੇ ਕਮਾਲ ਦੀ ਗੇਂਦਬਾਜ਼ੀ ਕੀਤੀ!`;
+  if (lang === 'hi') return `पांच विकेट! ${bowlerName} ने कमाल की गेंदबाजी की, पंजा खोल दिया!`;
+  return `Five wickets! ${bowlerName} rips through the batting line-up!`;
+}
+// ================= SOUND (same tones as the scoring app) =================
+// Tones are made in the page itself (WebAudio), no files. ?nosound=1 turns them off, ?vol=0.5 sets loudness (0-1).
+// Spoken commentary is OFF unless the link has ?voice=1  (language: &vlang=pa | hi | en, default pa).
+// ?soundtest=1 plays every sound again and again so you can check it inside Prism.
+const SND_ON = !qs.has("nosound");
+const VOICE_ON = qs.get("voice") === "1";
+const VLANG = ["pa", "hi", "en"].indexOf(qs.get("vlang")) >= 0 ? qs.get("vlang") : "pa";
+const VOLUME = qs.has("vol") && isFinite(parseFloat(qs.get("vol"))) ? Math.min(1, Math.max(0, parseFloat(qs.get("vol")))) : 0.8;
+let actx = null, amaster = null;
+function audioReady() {
+  try {
+    if (!actx) {
+      const C = window.AudioContext || window.webkitAudioContext;
+      if (!C) return false;
+      actx = new C(); amaster = actx.createGain(); amaster.gain.value = VOLUME; amaster.connect(actx.destination);
+    }
+    if (actx.state !== "running") { actx.resume(); return false; }   // not allowed yet: skip this one instead of playing late
+    return true;
+  } catch (e) { return false; }
+}
+["click", "touchstart", "keydown"].forEach((ev) => window.addEventListener(ev, () => { try { audioReady(); } catch (e) {} }, { passive: true }));
+window.addEventListener("load", () => { try { audioReady(); } catch (e) {} });
+function tn(type, f, t, d, g, f2, ft) {
+  const o = actx.createOscillator(), gn = actx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + (ft || d));
+  gn.gain.setValueAtTime(g, t); gn.gain.exponentialRampToValueAtTime(0.001, t + d);
+  o.connect(gn); gn.connect(amaster); o.start(t); o.stop(t + d);
+}
+function noise(t, d, freq, q, setGain) {
+  const n = Math.floor(actx.sampleRate * d), buf = actx.createBuffer(1, n, actx.sampleRate), out = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) out[i] = Math.random() * 2 - 1;
+  const src = actx.createBufferSource(); src.buffer = buf;
+  const fl = actx.createBiquadFilter(); fl.type = "bandpass"; fl.frequency.setValueAtTime(freq, t); fl.Q.setValueAtTime(q, t);
+  const gn = actx.createGain(); setGain(gn.gain, t);
+  src.connect(fl); fl.connect(gn); gn.connect(amaster); src.start(t); src.stop(t + d);
+}
+const SOUNDS = {
+  bat(t) {
+    noise(t, 0.05, 1400, 3.0, (g, s) => { g.setValueAtTime(0.6, s); g.exponentialRampToValueAtTime(0.01, s + 0.05); });
+    tn("triangle", 220, t, 0.08, 0.5, 60);
+  },
+  four(t) { SOUNDS.bat(t); [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tn("sine", f, t + 0.08 + i * 0.08, 0.2, 0.3)); },
+  six(t) {
+    SOUNDS.bat(t);
+    tn("triangle", 300, t + 0.05, 0.45, 0.4, 1200, 0.4);
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f) => tn("sine", f, t + 0.4, 0.6, 0.2));
+  },
+  wicket(t) { tn("sawtooth", 800, t, 0.4, 0.5, 110, 0.35); tn("square", 220, t + 0.1, 0.5, 0.3); },
+  roof(t) { [0, 0.15, 0.3].forEach((d) => tn("sawtooth", 950, t + d, 0.12, 0.4, 450, 0.1)); },
+  over(t) { [440, 554.37, 659.25].forEach((f, i) => tn("sine", f, t + i * 0.08, 0.15, 0.2)); },
+  hat(t) {
+    [0, 0.25, 0.5].forEach((d) => tn("sawtooth", 800, t + d, 0.35, 0.45, 110, 0.3));
+    const rs = t + 0.6;
+    noise(rs, 2.2, 1000, 0.6, (g, s) => { g.setValueAtTime(0.0001, s); g.exponentialRampToValueAtTime(0.5, s + 0.3); g.exponentialRampToValueAtTime(0.35, s + 1.2); g.exponentialRampToValueAtTime(0.001, s + 2.2); });
+    [523.25, 659.25, 783.99, 987.77, 1046.5].forEach((f) => {
+      const o = actx.createOscillator(), gn = actx.createGain(), s = rs + 0.3;
+      o.type = "triangle"; o.frequency.setValueAtTime(f, s);
+      gn.gain.setValueAtTime(0.001, s); gn.gain.exponentialRampToValueAtTime(0.25, s + 0.2); gn.gain.exponentialRampToValueAtTime(0.001, s + 1.4);
+      o.connect(gn); gn.connect(amaster); o.start(s); o.stop(s + 1.4);
+    });
+  },
+  victory(t) {
+    [[523.25, 0.15, 0], [523.25, 0.15, 0.18], [523.25, 0.15, 0.36], [659.25, 0.4, 0.54], [587.33, 0.2, 0.98], [659.25, 0.2, 1.2], [783.99, 0.6, 1.45]]
+      .forEach((x) => tn("triangle", x[0], t + x[2], x[1], 0.35));
+  },
+};
+let voices = [];
+try { if ("speechSynthesis" in window) { const ld = () => { const v = speechSynthesis.getVoices(); if (v.length) voices = v; }; ld(); speechSynthesis.onvoiceschanged = ld; } } catch (e) {}
+function hasVoice(p) { return voices.some((v) => v.lang.toLowerCase().indexOf(p) === 0); }
+function effLang() {            // text language must match a real voice, otherwise it sounds garbled (same rule as the app)
+  if (VLANG === "pa") return hasVoice("pa") ? "pa" : hasVoice("hi") ? "hi" : "en";
+  if (VLANG === "hi") return hasVoice("hi") ? "hi" : "en";
+  return "en";
+}
+function pickVoice(prefixes) {
+  const female = ["female", "heera", "lekha", "veena", "zira", "samantha"], male = ["male", "hemant", "ravi", "david", "daniel", "rishi", "prabhat"];
+  for (const p of prefixes) {
+    const m = voices.filter((v) => v.lang.toLowerCase().indexOf(p) === 0);
+    if (!m.length) continue;
+    return m.find((v) => male.some((n) => v.name.toLowerCase().indexOf(n) >= 0)) || m.find((v) => !female.some((n) => v.name.toLowerCase().indexOf(n) >= 0)) || m[0];
+  }
+  return null;
+}
+function speakText(text) {
+  if (!VOICE_ON || !text || !("speechSynthesis" in window)) return;
+  try {
+    const u = new SpeechSynthesisUtterance(text), l = effLang();
+    u.rate = 1.05; u.volume = Math.min(1, VOLUME + 0.2);
+    const v = l === "pa" ? (pickVoice(["pa"]) || pickVoice(["hi"]) || pickVoice(["en-in"]) || pickVoice(["en"]))
+      : l === "hi" ? (pickVoice(["hi"]) || pickVoice(["en-in"]) || pickVoice(["en"])) : (pickVoice(["en-in"]) || pickVoice(["en"]));
+    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = l === "en" ? "en-IN" : "hi-IN";
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+function playSound(name) {
+  if (!SND_ON || !SOUNDS[name] || !audioReady()) return;
+  try { SOUNDS[name](actx.currentTime + 0.02); } catch (e) {}
+}
+// text for the spoken line; the function receives the language that a real voice can read
+function sayLine(fn) { if (!VOICE_ON) return null; return () => fn(effLang()); }
+function playEv(e) {
+  if (!e) return;
+  if (e.snd) playSound(e.snd);
+  if (e.say) { try { speakText(e.say()); } catch (x) {} }
+}
+function withSound(e, snd, say) { if (e) { if (snd) e.snd = snd; if (say) e.say = say; } return e; }
+function wkKind(b, how) {
+  const s = String((b && (b.wicketType || b.dismissalType || b.dismissal)) || how || "").toLowerCase();
+  return /roof/.test(s) ? "direct_roof_out" : /wall/.test(s) ? "wall_catch" : s.replace(/[^a-z]/g, "") === "runout" || /run/.test(s) ? "runout" : s;
+}
+
 // ================= LIVE EVENTS =================
 // Everything below only READS the match document. Events are found by comparing each new snapshot with the
 // previous one (ball added / wicket fell / over finished / 50 reached ...), so nothing in the scorer app changes.
@@ -721,6 +984,7 @@ function runEvents() {
   evBusy = true;
   const tok = evTok, e = evQ.shift(), layer = $("evLayer");
   layer.innerHTML = e.html;
+  playEv(e);
   const el = layer.firstElementChild;
   setTimeout(() => { if (tok === evTok && el) el.classList.add("out"); }, Math.max(600, e.ms - 450));
   setTimeout(() => { if (tok !== evTok) return; layer.innerHTML = ""; evBusy = false; setTimeout(runEvents, 200); }, e.ms);
@@ -846,6 +1110,7 @@ function partnership(inn) {
 }
 
 let trk = null, LATEST = null;
+const LIVE_SEEN = {}, VICTORY_DONE = {};
 let PENDING_NB = null;        // new batter waiting for his first ball
 function detectEvents(m, inn, n) {
   LATEST = { m, inn, n };
@@ -874,30 +1139,35 @@ function detectEvents(m, inn, n) {
       const outId = missing.length ? missing[0] : p.pair[0];
       const s = bst(outId);
       const how = [b.wicketType, b.dismissalType, b.dismissal, b.howOut, s.dismissal, s.howOut, s.outDesc].find((v) => typeof v === "string" && v.trim());
-      pushEvent(evWicket(short(playerName(m, outId, inn)), num(s.runs) + " (" + num(s.balls) + ")", how || "", short(playerName(m, p.bowler, inn)), score));
+      const wkk = wkKind(b, how), outFull = playerName(m, outId, inn), bwFull = playerName(m, p.bowler, inn), trn = num(inn.totalRuns);
+      pushEvent(withSound(evWicket(short(playerName(m, outId, inn)), num(s.runs) + " (" + num(s.balls) + ")", how || "", short(playerName(m, p.bowler, inn)), score),
+        wkk === "direct_roof_out" ? "roof" : "wicket",
+        sayLine((L) => generateCommentary({ isWicket: true, wicketType: wkk }, outFull, bwFull, trn, cur.wk, L))));
       wicketShown = true;
       const l3 = balls.filter((x) => x.extraType !== "wide" && x.extraType !== "noBall").slice(-3);
       const isRO = (x) => /run/i.test(String(x.wicketType || x.dismissalType || x.dismissal || ""));
       if (l3.length === 3 && l3.every((x) => x.isWicket && !isRO(x)) && l3.every((x) => !x.bowlerId || x.bowlerId === l3[0].bowlerId))
-        pushEvent(evHat(short(playerName(m, p.bowler, inn))));
+        pushEvent(withSound(evHat(short(playerName(m, p.bowler, inn))), "hat", sayLine((L) => getHatTrickText(playerName(m, p.bowler, inn), L))));
     } else if (bt === 6 || b.isSix) {
-      const s = bst(p.pair[0]); pushEvent(evBoundary("six", short(playerName(m, p.pair[0], inn)), p.pair[0] ? num(s.runs) + " (" + num(s.balls) + ")" : ""));
+      const s = bst(p.pair[0]); const sixN = playerName(m, p.pair[0], inn); pushEvent(withSound(evBoundary("six", short(sixN), p.pair[0] ? num(s.runs) + " (" + num(s.balls) + ")" : ""), "six", sayLine((L) => generateCommentary({ isSix: true, runsBat: 6 }, sixN, "", 0, 0, L))));
     } else if (bt === 4 || b.isFour) {
-      const s = bst(p.pair[0]); pushEvent(evBoundary("four", short(playerName(m, p.pair[0], inn)), p.pair[0] ? num(s.runs) + " (" + num(s.balls) + ")" : ""));
+      const s = bst(p.pair[0]); const fourN = playerName(m, p.pair[0], inn); pushEvent(withSound(evBoundary("four", short(fourN), p.pair[0] ? num(s.runs) + " (" + num(s.balls) + ")" : ""), "four", sayLine((L) => generateCommentary({ isFour: true, runsBat: 4 }, fourN, "", 0, 0, L))));
     }
   }
   if (!wicketShown && cur.wk > p.wk) {                   // wicket without a ball record: still announce it
     const missing = p.pair.filter((id) => id && pair.indexOf(id) < 0);
     const outId = missing.length ? missing[0] : p.pair[0], s = bst(outId);
-    pushEvent(evWicket(short(playerName(m, outId, inn)), num(s.runs) + " (" + num(s.balls) + ")", "", short(playerName(m, p.bowler, inn)), score));
+    pushEvent(withSound(evWicket(short(playerName(m, outId, inn)), num(s.runs) + " (" + num(s.balls) + ")", "", short(playerName(m, p.bowler, inn)), score), "wicket", null));
   }
 
   // --- batter milestones (50 / 100 / 150 / 200) ---
   Object.keys(bat).forEach((id) => {
     const before = p.bat[id] || 0, now = bat[id], s = bst(id);
     const t = [200, 150, 100, 50, 24].find((x) => before < x && now >= x);
-    if (t) pushEvent(evBatMilestone(short(playerName(m, id, inn)), t, now, num(s.balls),
-      typeof s.fours === "number" ? s.fours : undefined, typeof s.sixes === "number" ? s.sixes : undefined));
+    if (t) { const mn = playerName(m, id, inn);
+      pushEvent(withSound(evBatMilestone(short(mn), t, now, num(s.balls),
+        typeof s.fours === "number" ? s.fours : undefined, typeof s.sixes === "number" ? s.sixes : undefined), null,
+        t === 50 ? sayLine((L) => getFiftyText(mn, L)) : t === 100 ? sayLine((L) => getHundredText(mn, L)) : null)); }
   });
   // --- partnership card: every 20 runs of the same partnership (no wicket in between) ---
   if (cur.wk === p.wk && cur.pr >= 20 && Math.floor(cur.pr / 20) > Math.floor((p.pr || 0) / 20)) {
@@ -909,7 +1179,9 @@ function detectEvents(m, inn, n) {
   Object.keys(bowl).forEach((id) => {
     const before = p.bowl[id] || 0, now = bowl[id], s = (inn.bowlingStats && inn.bowlingStats[id]) || {};
     const t = [5, 3].find((x) => before < x && now >= x);
-    if (t) pushEvent(evBowlMilestone(short(playerName(m, id, inn)), t, now, num(s.runs), num(s.overs) + "." + num(s.balls)));
+    if (t) { const bn = playerName(m, id, inn);
+      pushEvent(withSound(evBowlMilestone(short(bn), t, now, num(s.runs), num(s.overs) + "." + num(s.balls)), null,
+        sayLine((L) => t === 5 ? getFiveWicketsText(bn, L) : getThreeWicketsText(bn, L)))); }
   });
 
   // --- new batter after a wicket ---
@@ -940,8 +1212,10 @@ function detectEvents(m, inn, n) {
     const runs = list.reduce((a, b) => a + num(b.runsBat) + num(b.extraRuns), 0);
     const wk = list.filter((b) => b.isWicket).length;
     const bw = (inn.bowlingStats && inn.bowlingStats[p.bowler]) || null;
-    pushEvent(evOver(cur.ov, runs, wk, chipHtml(list), short(playerName(m, p.bowler, inn)),
-      bw ? num(bw.wickets) + "-" + num(bw.runs) + " (" + num(bw.overs) + "." + num(bw.balls) + ")" : "", score));
+    const ovBowler = playerName(m, p.bowler, inn);
+    pushEvent(withSound(evOver(cur.ov, runs, wk, chipHtml(list), short(ovBowler),
+      bw ? num(bw.wickets) + "-" + num(bw.runs) + " (" + num(bw.overs) + "." + num(bw.balls) + ")" : "", score), "over",
+      runs === 0 && list.length >= 6 ? sayLine((L) => getMaidenOverText(ovBowler, L)) : null));
     if (cur.ov % CHASE_EVERY === 0) { const c = chaseCard(m, inn, n); if (c) pushEvent(c); }
   }
 }
@@ -1147,7 +1421,10 @@ function render(m) {
   if (!inn) { wrap.classList.remove("on"); return; }
 
   // 0) match finished: result card
+  const mk0 = mkey(m);
+  if (m.status === "live") LIVE_SEEN[mk0] = 1;
   if (DONE.indexOf(m.status) >= 0) {
+    if (LIVE_SEEN[mk0] && !VICTORY_DONE[mk0]) { VICTORY_DONE[mk0] = 1; playSound("victory"); }   // only if this page watched the match finish
     clearEvents(); trk = null;
     renderResult(m); resultCard.classList.add("on"); wrap.classList.remove("on"); return;
   }
@@ -1279,140 +1556,4 @@ function pickMatch(list) {
   if (brk.length) return brk[0];
   const fin = list.filter((m) => DONE.indexOf(m.status) >= 0 && Date.now() - ts(m.updatedAt) < RESULT_MS).sort(byUpdated);
   if (fin.length && !qs.has("noresult")) return fin[0];
-  const day = todayStr();
-  const next = list
-    .filter((m) => m.status === "setup" && String(m.date || "").slice(0, 10) === day)
-    .sort((a, b) => String(a.date).localeCompare(String(b.date)));   // earliest time first, XI or not
-  return next[0] || null;
-}
-
-async function loadConfigFile() {
-  try {
-    const r = await fetch(new URL("firebase-applet-config.json", location.href), { cache: "no-store" });
-    if (!r.ok) return;
-    const j = await r.json();            // if the site answers with a web page instead, this throws and we ignore it
-    if (!j || !j.apiKey || !j.projectId) return;
-    FIREBASE_CONFIG = {
-      apiKey: j.apiKey, authDomain: j.authDomain, projectId: j.projectId,
-      storageBucket: j.storageBucket, messagingSenderId: j.messagingSenderId, appId: j.appId,
-    };
-    if (j.firestoreDatabaseId) FIRESTORE_DATABASE_ID = j.firestoreDatabaseId;
-  } catch (e) { /* no file: use the values written above */ }
-}
-
-async function start() {
-  await loadConfigFile();
-  if (!FIREBASE_CONFIG.apiKey || FIREBASE_CONFIG.apiKey.startsWith("PASTE")) {
-    dbg("overlay.html: config missing. Put firebase-applet-config.json in the public/ folder (same place as overlay.html).");
-    return;
-  }
-  try {
-    const base = "https://www.gstatic.com/firebasejs/" + SDK + "/";
-    const { initializeApp } = await import(base + "firebase-app.js");
-    const fs = await import(base + "firebase-firestore.js");
-    const app = initializeApp(FIREBASE_CONFIG, "arcl-overlay");
-    const db = FIRESTORE_DATABASE_ID && FIRESTORE_DATABASE_ID !== "(default)"
-      ? fs.getFirestore(app, FIRESTORE_DATABASE_ID) : fs.getFirestore(app);
-
-    PLAYER_GET = async (id) => { const sn = await fs.getDoc(fs.doc(db, "players", id)); return sn.exists() ? sn.data() : null; };
-    const onErr = (e) => { dbg("Firestore error: " + (e && (e.code || e.message) || e)); };
-    const wanted = qs.get("match");
-    if (wanted) {
-      fs.onSnapshot(fs.doc(db, "matches", wanted), (snap) => {
-        render(snap.exists() ? snap.data() : null);
-        dbg(snap.exists() ? "" : "match not found: " + wanted);
-      }, onErr);
-    } else {
-      let listA = [], listB = [];
-      const refresh = () => {
-        const seen = {}, list = [];
-        listA.concat(listB).forEach((m) => { if (!seen[m._docId]) { seen[m._docId] = 1; list.push(m); } });
-        const pm = pickMatch(list);
-        const dayS = todayStr();
-        TODAY = list.filter((x) => String(x.date || "").slice(0, 10) === dayS && x.status !== "abandoned").sort((a, b) => String(a.date).localeCompare(String(b.date))).map((x) => x._docId || x.id);
-        NEXT_PROMO = findNext(list, pm);
-        render(pm);
-        dbg(list.length ? "" : "no live match right now (waiting)");
-      };
-      const grab = (snap) => { const a = []; snap.forEach((d) => a.push(Object.assign({ _docId: d.id }, d.data()))); return a; };
-      const q = fs.query(fs.collection(db, "matches"), fs.where("status", "in", ["live", "innings_break", "setup"]));
-      fs.onSnapshot(q, (snap) => { listA = grab(snap); refresh(); }, onErr);
-      const q2 = fs.query(fs.collection(db, "matches"), fs.orderBy("updatedAt", "desc"), fs.limit(6));
-      fs.onSnapshot(q2, (snap) => { listB = grab(snap); refresh(); }, () => { /* optional: ignore */ });
-    }
-  } catch (e) {
-    dbg("Could not start: " + (e && e.message || e));
-  }
-}
-
-// ?demo=live | chase | toss | break  -> shows made-up data (no Firebase), to check the look inside Prism
-const DEMO = qs.get("demo");
-if (DEMO) {
-  const mk = (id, name, sn, color, names) => ({ id, name, shortName: sn, color, players: names.map((n, i) => ({ id: id + i, name: n })) });
-  const A = mk("tA", "Vicky Hunters", "VH", "#f59e0b", ["Vicky Sharma", "Simranjit Singh", "Lucky Kumar", "Manmeet Singh", "Jaideep Singh", "Prince Verma", "Tejas Rana", "Samrath Gill", "Gurpreet Singh", "Noor Khan", "Sajan Lal"]);
-  const B = mk("tB", "Sajan Lion", "SL", "#8b5cf6", ["Sajan Lal", "Karanveer Singh", "Rajveer Singh", "Inder Pal", "Harman Preet", "Dev Raj", "Amar Jeet", "Navdeep Singh", "Ranjit Singh", "Mohit Sharma", "Ankit Rai"]);
-  const balls = (over, arr) => arr.map((a, i) => ({ overNumber: over, runsBat: a.r || 0, extraRuns: a.e || 0, extraType: a.x || "none", isWicket: !!a.w, isFour: a.r === 4, isSix: a.r === 6, id: "b" + over + i }));
-  const bat1 = { [A.id + "1"]: { playerName: "Simranjit Singh", runs: 34, balls: 36 }, [A.id + "2"]: { playerName: "Lucky Kumar", runs: 16, balls: 6 }, [A.id + "0"]: { playerName: "Vicky Sharma", runs: 21, balls: 15 } };
-  const bowl1 = { [B.id + "1"]: { playerName: "Karanveer Singh", overs: 2, balls: 3, runs: 18, wickets: 3 }, [B.id + "2"]: { playerName: "Rajveer Singh", overs: 2, balls: 0, runs: 11, wickets: 1 } };
-  const base = { id: "demo", teamA: A, teamB: B, settings: { ballsPerOver: 6, maxOvers: 15 }, totalOvers: 15, status: "live", currentInningsNumber: 1,
-    tossWinnerTeamId: "tA", tossDecision: "bat", playingSquadA: A.players.slice(0, 8).map((p) => p.id), playingSquadB: B.players.slice(0, 8).map((p) => p.id),
-    captainA: A.id + "0", keeperA: A.id + "2", captainB: B.id + "0", keeperB: B.id + "3",
-    currentStrikerId: A.id + "1", currentNonStrikerId: A.id + "2", currentBowlerId: B.id + "1", isFreeHit: false };
-  const live = Object.assign({}, base, { innings1: { teamId: "tA", teamName: A.name, totalRuns: 82, totalWickets: 5, oversCompleted: 9, ballsInCurrentOver: 4,
-    battingStats: bat1, bowlingStats: bowl1, balls: balls(9, [{ r: 0 }, { r: 1 }, { x: "wide", e: 1 }, { r: 4 }]) } });
-  const chase = Object.assign({}, base, { currentInningsNumber: 2, currentStrikerId: B.id + "3", currentNonStrikerId: B.id + "2", currentBowlerId: A.id + "2",
-    innings1: { teamId: "tA", teamName: A.name, totalRuns: 127, totalWickets: 3, oversCompleted: 15, ballsInCurrentOver: 0, battingStats: bat1, bowlingStats: bowl1, balls: [] },
-    innings2: { teamId: "tB", teamName: B.name, totalRuns: 71, totalWickets: 2, oversCompleted: 8, ballsInCurrentOver: 2,
-      battingStats: { [B.id + "3"]: { playerName: "Inder Pal", runs: 28, balls: 19 }, [B.id + "2"]: { playerName: "Rajveer Singh", runs: 9, balls: 8 } },
-      bowlingStats: { [A.id + "2"]: { playerName: "Lucky Kumar", overs: 1, balls: 2, runs: 14, wickets: 0 } },
-      balls: balls(8, [{ r: 6 }, { r: 0 }]) } });
-  const brk = Object.assign({}, base, { status: "innings_break", innings1: { teamId: "tA", teamName: A.name, totalRuns: 127, totalWickets: 3, oversCompleted: 15, ballsInCurrentOver: 0, battingStats: bat1, bowlingStats: bowl1, balls: [] } });
-  const toss = Object.assign({}, base, { status: "setup", innings1: { teamId: "tA", teamName: A.name, totalRuns: 0, totalWickets: 0, oversCompleted: 0, ballsInCurrentOver: 0, battingStats: {}, bowlingStats: {}, balls: [] } });
-  const t2 = Object.assign({}, base, { matchFormat: "test", currentInningsNumber: 2, currentStrikerId: B.id + "3", currentNonStrikerId: B.id + "2", currentBowlerId: A.id + "2",
-    innings1: Object.assign({}, live.innings1, { oversCompleted: 15, ballsInCurrentOver: 0, totalRuns: 127, totalWickets: 3, balls: [] }),
-    innings2: Object.assign({}, chase.innings2, { totalRuns: 88 }) });
-  const t3 = Object.assign({}, t2, { currentInningsNumber: 3, followOnDecision: "enforce_follow_on", currentStrikerId: B.id + "3", currentBowlerId: A.id + "2",
-    innings2: Object.assign({}, t2.innings2, { totalRuns: 90, totalWickets: 10, oversCompleted: 14, ballsInCurrentOver: 2, balls: [] }),
-    innings3: Object.assign({}, chase.innings2, { totalRuns: 60, totalWickets: 1, oversCompleted: 6, ballsInCurrentOver: 3, balls: balls(6, [{ r: 1 }, { r: 4 }, { r: 0 }]) }) });
-  const t4 = Object.assign({}, t2, { currentInningsNumber: 4, currentStrikerId: A.id + "1", currentNonStrikerId: A.id + "2", currentBowlerId: B.id + "1",
-    innings2: Object.assign({}, t2.innings2, { totalRuns: 100, totalWickets: 10, oversCompleted: 14, ballsInCurrentOver: 0, balls: [] }),
-    innings3: { teamId: "tA", teamName: A.name, totalRuns: 140, totalWickets: 4, oversCompleted: 15, ballsInCurrentOver: 0, battingStats: {}, bowlingStats: {}, balls: [] },
-    innings4: Object.assign({}, live.innings1, { totalRuns: 60, totalWickets: 3, oversCompleted: 8, ballsInCurrentOver: 0, balls: balls(7, [{ r: 1 }, { r: 0 }, { x: "wide", e: 1 }, { x: "wide", e: 1 }, { x: "wide", e: 1 }, { r: 4 }, { x: "noBall", e: 1, r: 2 }, { r: 6 }, { w: true }, { x: "wide", e: 1 }, { r: 1 }, { r: 0 }]) }) });
-  const toss5 = Object.assign({}, toss, { playingSquadA: A.players.slice(0, 5).map((p) => p.id), playingSquadB: B.players.slice(0, 5).map((p) => p.id) });
-  const toss11 = Object.assign({}, toss, { playingSquadA: A.players.slice(0, 11).map((p) => p.id), playingSquadB: B.players.slice(0, 11).map((p) => p.id) });
-  const brk2 = Object.assign({}, t2, { status: "innings_break", currentInningsNumber: 3, innings2: Object.assign({}, t2.innings2, { totalRuns: 100, totalWickets: 10 }) });
-  const tossB = Object.assign({}, toss, { tossWinnerTeamId: "tB", tossDecision: "bowl" });
-  const gen = (total, ov, wk) => { let r = total, b = [], seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
-    for (let o = 0; o < ov; o++) for (let k = 0; k < 6; k++) { const x = Math.min(r, Math.round(rnd() * (total / (ov * 6)) * 2)); r -= x; b.push({ overNumber: o, runsBat: x, extraRuns: 0, extraType: "none", isWicket: false }); }
-    b[b.length - 1].runsBat += r; for (let i = 0; i < wk; i++) b[Math.floor((i + 1) * b.length / (wk + 1))].isWicket = true; return b; };
-  const done = Object.assign({}, chase, { status: "completed", manOfTheMatch: "Simranjit Singh",
-    innings1: Object.assign({}, chase.innings1, { balls: gen(127, 15, 3) }),
-    innings2: Object.assign({}, chase.innings2, { totalRuns: 119, totalWickets: 6, oversCompleted: 15, ballsInCurrentOver: 0, balls: gen(119, 15, 6) }) });
-  const evDemos = {
-    evfour: () => evBoundary("four", "Simranjit Singh", "38 (37)"),
-    evsix: () => evBoundary("six", "Lucky Kumar", "22 (7)"),
-    evwkt: () => evWicket("Simranjit Singh", "34 (36)", "c Lucky K", "Karanveer S", "82-6"),
-    evfifty: () => evBatMilestone("Simranjit Singh", 50, 52, 31, 4, 3),
-    evhaul: () => evBowlMilestone("Karanveer Singh", 3, 3, 18, "2.3"),
-    evnew: () => evNewBat("Prince Verma", "82-5"),
-    evover: () => evOver(9, 12, 1, chipHtml(balls(8, [{ r: 4 }, { r: 1 }, { w: true }, { x: "wide", e: 1 }, { r: 6 }, { r: 0 }, { r: 1 }])), "Karanveer S", "3-18 (2.0)", "82-5"),
-  };
-  Object.assign(evDemos, {
-    evfree: () => evFreeHit(),
-    evhat: () => evHat("Karanveer Singh"),
-    evmaiden: () => evOver(8, 0, 0, chipHtml(balls(7, [{ r: 0 }, { r: 0 }, { r: 0 }, { r: 0 }, { r: 0 }, { r: 0 }])), "Karanveer S", "3-18 (3.0)", "82-5"),
-    evbig: () => evOver(9, 18, 0, chipHtml(balls(8, [{ r: 6 }, { r: 4 }, { r: 6 }, { r: 1 }, { r: 0 }, { r: 1 }])), "Karanveer S", "3-36 (3.0)", "100-5"),
-  });
-  if (evDemos[DEMO]) window.addEventListener("load", () => { render(live); setTimeout(() => pushEvent(evDemos[DEMO]()), 900); });
-  TODAY = ["dm1", "dm2"];
-  NEXT_PROMO = { _docId: "dm2", teamA: { id: "x", name: "Royal Kings", color: "#10b981", shortName: "RK" }, teamB: { id: "y", name: "Amritsar Tigers", color: "#ef4444", shortName: "AT" }, date: todayStr() + " 16:30" };
-  const coming = Object.assign({}, toss, { playingSquadA: [], playingSquadB: [] });
-  if (DEMO === "evchase") window.addEventListener("load", () => { render(t4); setTimeout(() => pushEvent(chaseCard(t4, t4.innings4, 4)), 900); });
-  const pick = { coming, live, chase, toss, tossB, result: done, break: brk, test2: t2, test3: t3, test4: t4, toss5, toss11, testbreak: brk2 }[DEMO];
-  if (pick) { window.addEventListener("load", () => render(pick)); }
-} else {
-  start();
-}
-</script>
-</body>
-</html>
+  const day
