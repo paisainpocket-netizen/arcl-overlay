@@ -1556,4 +1556,157 @@ function pickMatch(list) {
   if (brk.length) return brk[0];
   const fin = list.filter((m) => DONE.indexOf(m.status) >= 0 && Date.now() - ts(m.updatedAt) < RESULT_MS).sort(byUpdated);
   if (fin.length && !qs.has("noresult")) return fin[0];
-  const day
+  const day = todayStr();
+  const next = list
+    .filter((m) => m.status === "setup" && String(m.date || "").slice(0, 10) === day)
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)));   // earliest time first, XI or not
+  return next[0] || null;
+}
+
+async function loadConfigFile() {
+  try {
+    const r = await fetch(new URL("firebase-applet-config.json", location.href), { cache: "no-store" });
+    if (!r.ok) return;
+    const j = await r.json();            // if the site answers with a web page instead, this throws and we ignore it
+    if (!j || !j.apiKey || !j.projectId) return;
+    FIREBASE_CONFIG = {
+      apiKey: j.apiKey, authDomain: j.authDomain, projectId: j.projectId,
+      storageBucket: j.storageBucket, messagingSenderId: j.messagingSenderId, appId: j.appId,
+    };
+    if (j.firestoreDatabaseId) FIRESTORE_DATABASE_ID = j.firestoreDatabaseId;
+  } catch (e) { /* no file: use the values written above */ }
+}
+
+async function start() {
+  await loadConfigFile();
+  if (!FIREBASE_CONFIG.apiKey || FIREBASE_CONFIG.apiKey.startsWith("PASTE")) {
+    dbg("overlay.html: config missing. Put firebase-applet-config.json in the public/ folder (same place as overlay.html).");
+    return;
+  }
+  try {
+    const base = "https://www.gstatic.com/firebasejs/" + SDK + "/";
+    const { initializeApp } = await import(base + "firebase-app.js");
+    const fs = await import(base + "firebase-firestore.js");
+    const app = initializeApp(FIREBASE_CONFIG, "arcl-overlay");
+    const db = FIRESTORE_DATABASE_ID && FIRESTORE_DATABASE_ID !== "(default)"
+      ? fs.getFirestore(app, FIRESTORE_DATABASE_ID) : fs.getFirestore(app);
+
+    PLAYER_GET = async (id) => { const sn = await fs.getDoc(fs.doc(db, "players", id)); return sn.exists() ? sn.data() : null; };
+    const onErr = (e) => { dbg("Firestore error: " + (e && (e.code || e.message) || e)); };
+    const wanted = qs.get("match");
+    if (wanted) {
+      fs.onSnapshot(fs.doc(db, "matches", wanted), (snap) => {
+        render(snap.exists() ? snap.data() : null);
+        dbg(snap.exists() ? "" : "match not found: " + wanted);
+      }, onErr);
+    } else {
+      let listA = [], listB = [];
+      const refresh = () => {
+        const seen = {}, list = [];
+        listA.concat(listB).forEach((m) => { if (!seen[m._docId]) { seen[m._docId] = 1; list.push(m); } });
+        const pm = pickMatch(list);
+        const dayS = todayStr();
+        TODAY = list.filter((x) => String(x.date || "").slice(0, 10) === dayS && x.status !== "abandoned").sort((a, b) => String(a.date).localeCompare(String(b.date))).map((x) => x._docId || x.id);
+        NEXT_PROMO = findNext(list, pm);
+        render(pm);
+        dbg(list.length ? "" : "no live match right now (waiting)");
+      };
+      const grab = (snap) => { const a = []; snap.forEach((d) => a.push(Object.assign({ _docId: d.id }, d.data()))); return a; };
+      const q = fs.query(fs.collection(db, "matches"), fs.where("status", "in", ["live", "innings_break", "setup"]));
+      fs.onSnapshot(q, (snap) => { listA = grab(snap); refresh(); }, onErr);
+      const q2 = fs.query(fs.collection(db, "matches"), fs.orderBy("updatedAt", "desc"), fs.limit(6));
+      fs.onSnapshot(q2, (snap) => { listB = grab(snap); refresh(); }, () => { /* optional: ignore */ });
+    }
+  } catch (e) {
+    dbg("Could not start: " + (e && e.message || e));
+  }
+}
+
+// ?soundtest=1 : plays every sound in a loop (to check Prism picks up the audio); voice lines too if &voice=1
+if (qs.get("soundtest")) {
+  const names = ["four", "six", "wicket", "roof", "over", "hat", "victory"];
+  const lines = [() => generateCommentary({ isFour: true }, "Simranjit Singh", "", 0, 0, effLang()), () => generateCommentary({ isSix: true }, "Simranjit Singh", "", 0, 0, effLang()),
+    () => generateCommentary({ isWicket: true, wicketType: "bowled" }, "Prince Verma", "Karanveer Singh", 82, 5, effLang()), null, null, () => getHatTrickText("Karanveer Singh", effLang()), null];
+  const box = document.createElement("div");
+  box.style.cssText = "position:fixed;left:20px;top:20px;padding:14px 20px;background:#000c;color:#fff;font:700 26px sans-serif;border-radius:12px;z-index:99";
+  document.body.appendChild(box);
+  let i = 0;
+  const tick = () => {
+    const nm = names[i % names.length], ok = audioReady();
+    box.textContent = "SOUND TEST: " + nm.toUpperCase() + (ok ? "" : "  (audio blocked - tap screen once)");
+    if (ok) { playSound(nm); if (lines[i % names.length]) speakText(lines[i % names.length]()); }
+    i++;
+  };
+  setTimeout(() => { tick(); setInterval(tick, 6000); }, 1500);
+}
+// ?demo=live | chase | toss | break  -> shows made-up data (no Firebase), to check the look inside Prism
+const DEMO = qs.get("demo");
+if (DEMO) {
+  const mk = (id, name, sn, color, names) => ({ id, name, shortName: sn, color, players: names.map((n, i) => ({ id: id + i, name: n })) });
+  const A = mk("tA", "Vicky Hunters", "VH", "#f59e0b", ["Vicky Sharma", "Simranjit Singh", "Lucky Kumar", "Manmeet Singh", "Jaideep Singh", "Prince Verma", "Tejas Rana", "Samrath Gill", "Gurpreet Singh", "Noor Khan", "Sajan Lal"]);
+  const B = mk("tB", "Sajan Lion", "SL", "#8b5cf6", ["Sajan Lal", "Karanveer Singh", "Rajveer Singh", "Inder Pal", "Harman Preet", "Dev Raj", "Amar Jeet", "Navdeep Singh", "Ranjit Singh", "Mohit Sharma", "Ankit Rai"]);
+  const balls = (over, arr) => arr.map((a, i) => ({ overNumber: over, runsBat: a.r || 0, extraRuns: a.e || 0, extraType: a.x || "none", isWicket: !!a.w, isFour: a.r === 4, isSix: a.r === 6, id: "b" + over + i }));
+  const bat1 = { [A.id + "1"]: { playerName: "Simranjit Singh", runs: 34, balls: 36 }, [A.id + "2"]: { playerName: "Lucky Kumar", runs: 16, balls: 6 }, [A.id + "0"]: { playerName: "Vicky Sharma", runs: 21, balls: 15 } };
+  const bowl1 = { [B.id + "1"]: { playerName: "Karanveer Singh", overs: 2, balls: 3, runs: 18, wickets: 3 }, [B.id + "2"]: { playerName: "Rajveer Singh", overs: 2, balls: 0, runs: 11, wickets: 1 } };
+  const base = { id: "demo", teamA: A, teamB: B, settings: { ballsPerOver: 6, maxOvers: 15 }, totalOvers: 15, status: "live", currentInningsNumber: 1,
+    tossWinnerTeamId: "tA", tossDecision: "bat", playingSquadA: A.players.slice(0, 8).map((p) => p.id), playingSquadB: B.players.slice(0, 8).map((p) => p.id),
+    captainA: A.id + "0", keeperA: A.id + "2", captainB: B.id + "0", keeperB: B.id + "3",
+    currentStrikerId: A.id + "1", currentNonStrikerId: A.id + "2", currentBowlerId: B.id + "1", isFreeHit: false };
+  const live = Object.assign({}, base, { innings1: { teamId: "tA", teamName: A.name, totalRuns: 82, totalWickets: 5, oversCompleted: 9, ballsInCurrentOver: 4,
+    battingStats: bat1, bowlingStats: bowl1, balls: balls(9, [{ r: 0 }, { r: 1 }, { x: "wide", e: 1 }, { r: 4 }]) } });
+  const chase = Object.assign({}, base, { currentInningsNumber: 2, currentStrikerId: B.id + "3", currentNonStrikerId: B.id + "2", currentBowlerId: A.id + "2",
+    innings1: { teamId: "tA", teamName: A.name, totalRuns: 127, totalWickets: 3, oversCompleted: 15, ballsInCurrentOver: 0, battingStats: bat1, bowlingStats: bowl1, balls: [] },
+    innings2: { teamId: "tB", teamName: B.name, totalRuns: 71, totalWickets: 2, oversCompleted: 8, ballsInCurrentOver: 2,
+      battingStats: { [B.id + "3"]: { playerName: "Inder Pal", runs: 28, balls: 19 }, [B.id + "2"]: { playerName: "Rajveer Singh", runs: 9, balls: 8 } },
+      bowlingStats: { [A.id + "2"]: { playerName: "Lucky Kumar", overs: 1, balls: 2, runs: 14, wickets: 0 } },
+      balls: balls(8, [{ r: 6 }, { r: 0 }]) } });
+  const brk = Object.assign({}, base, { status: "innings_break", innings1: { teamId: "tA", teamName: A.name, totalRuns: 127, totalWickets: 3, oversCompleted: 15, ballsInCurrentOver: 0, battingStats: bat1, bowlingStats: bowl1, balls: [] } });
+  const toss = Object.assign({}, base, { status: "setup", innings1: { teamId: "tA", teamName: A.name, totalRuns: 0, totalWickets: 0, oversCompleted: 0, ballsInCurrentOver: 0, battingStats: {}, bowlingStats: {}, balls: [] } });
+  const t2 = Object.assign({}, base, { matchFormat: "test", currentInningsNumber: 2, currentStrikerId: B.id + "3", currentNonStrikerId: B.id + "2", currentBowlerId: A.id + "2",
+    innings1: Object.assign({}, live.innings1, { oversCompleted: 15, ballsInCurrentOver: 0, totalRuns: 127, totalWickets: 3, balls: [] }),
+    innings2: Object.assign({}, chase.innings2, { totalRuns: 88 }) });
+  const t3 = Object.assign({}, t2, { currentInningsNumber: 3, followOnDecision: "enforce_follow_on", currentStrikerId: B.id + "3", currentBowlerId: A.id + "2",
+    innings2: Object.assign({}, t2.innings2, { totalRuns: 90, totalWickets: 10, oversCompleted: 14, ballsInCurrentOver: 2, balls: [] }),
+    innings3: Object.assign({}, chase.innings2, { totalRuns: 60, totalWickets: 1, oversCompleted: 6, ballsInCurrentOver: 3, balls: balls(6, [{ r: 1 }, { r: 4 }, { r: 0 }]) }) });
+  const t4 = Object.assign({}, t2, { currentInningsNumber: 4, currentStrikerId: A.id + "1", currentNonStrikerId: A.id + "2", currentBowlerId: B.id + "1",
+    innings2: Object.assign({}, t2.innings2, { totalRuns: 100, totalWickets: 10, oversCompleted: 14, ballsInCurrentOver: 0, balls: [] }),
+    innings3: { teamId: "tA", teamName: A.name, totalRuns: 140, totalWickets: 4, oversCompleted: 15, ballsInCurrentOver: 0, battingStats: {}, bowlingStats: {}, balls: [] },
+    innings4: Object.assign({}, live.innings1, { totalRuns: 60, totalWickets: 3, oversCompleted: 8, ballsInCurrentOver: 0, balls: balls(7, [{ r: 1 }, { r: 0 }, { x: "wide", e: 1 }, { x: "wide", e: 1 }, { x: "wide", e: 1 }, { r: 4 }, { x: "noBall", e: 1, r: 2 }, { r: 6 }, { w: true }, { x: "wide", e: 1 }, { r: 1 }, { r: 0 }]) }) });
+  const toss5 = Object.assign({}, toss, { playingSquadA: A.players.slice(0, 5).map((p) => p.id), playingSquadB: B.players.slice(0, 5).map((p) => p.id) });
+  const toss11 = Object.assign({}, toss, { playingSquadA: A.players.slice(0, 11).map((p) => p.id), playingSquadB: B.players.slice(0, 11).map((p) => p.id) });
+  const brk2 = Object.assign({}, t2, { status: "innings_break", currentInningsNumber: 3, innings2: Object.assign({}, t2.innings2, { totalRuns: 100, totalWickets: 10 }) });
+  const tossB = Object.assign({}, toss, { tossWinnerTeamId: "tB", tossDecision: "bowl" });
+  const gen = (total, ov, wk) => { let r = total, b = [], seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    for (let o = 0; o < ov; o++) for (let k = 0; k < 6; k++) { const x = Math.min(r, Math.round(rnd() * (total / (ov * 6)) * 2)); r -= x; b.push({ overNumber: o, runsBat: x, extraRuns: 0, extraType: "none", isWicket: false }); }
+    b[b.length - 1].runsBat += r; for (let i = 0; i < wk; i++) b[Math.floor((i + 1) * b.length / (wk + 1))].isWicket = true; return b; };
+  const done = Object.assign({}, chase, { status: "completed", manOfTheMatch: "Simranjit Singh",
+    innings1: Object.assign({}, chase.innings1, { balls: gen(127, 15, 3) }),
+    innings2: Object.assign({}, chase.innings2, { totalRuns: 119, totalWickets: 6, oversCompleted: 15, ballsInCurrentOver: 0, balls: gen(119, 15, 6) }) });
+  const evDemos = {
+    evfour: () => evBoundary("four", "Simranjit Singh", "38 (37)"),
+    evsix: () => evBoundary("six", "Lucky Kumar", "22 (7)"),
+    evwkt: () => evWicket("Simranjit Singh", "34 (36)", "c Lucky K", "Karanveer S", "82-6"),
+    evfifty: () => evBatMilestone("Simranjit Singh", 50, 52, 31, 4, 3),
+    evhaul: () => evBowlMilestone("Karanveer Singh", 3, 3, 18, "2.3"),
+    evnew: () => evNewBat("Prince Verma", "82-5"),
+    evover: () => evOver(9, 12, 1, chipHtml(balls(8, [{ r: 4 }, { r: 1 }, { w: true }, { x: "wide", e: 1 }, { r: 6 }, { r: 0 }, { r: 1 }])), "Karanveer S", "3-18 (2.0)", "82-5"),
+  };
+  Object.assign(evDemos, {
+    evfree: () => evFreeHit(),
+    evhat: () => evHat("Karanveer Singh"),
+    evmaiden: () => evOver(8, 0, 0, chipHtml(balls(7, [{ r: 0 }, { r: 0 }, { r: 0 }, { r: 0 }, { r: 0 }, { r: 0 }])), "Karanveer S", "3-18 (3.0)", "82-5"),
+    evbig: () => evOver(9, 18, 0, chipHtml(balls(8, [{ r: 6 }, { r: 4 }, { r: 6 }, { r: 1 }, { r: 0 }, { r: 1 }])), "Karanveer S", "3-36 (3.0)", "100-5"),
+  });
+  if (evDemos[DEMO]) window.addEventListener("load", () => { render(live); setTimeout(() => pushEvent(evDemos[DEMO]()), 900); });
+  TODAY = ["dm1", "dm2"];
+  NEXT_PROMO = { _docId: "dm2", teamA: { id: "x", name: "Royal Kings", color: "#10b981", shortName: "RK" }, teamB: { id: "y", name: "Amritsar Tigers", color: "#ef4444", shortName: "AT" }, date: todayStr() + " 16:30" };
+  const coming = Object.assign({}, toss, { playingSquadA: [], playingSquadB: [] });
+  if (DEMO === "evchase") window.addEventListener("load", () => { render(t4); setTimeout(() => pushEvent(chaseCard(t4, t4.innings4, 4)), 900); });
+  const pick = { coming, live, chase, toss, tossB, result: done, break: brk, test2: t2, test3: t3, test4: t4, toss5, toss11, testbreak: brk2 }[DEMO];
+  if (pick) { window.addEventListener("load", () => render(pick)); }
+} else {
+  start();
+}
+</script>
+</body>
+</html>
