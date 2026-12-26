@@ -384,6 +384,21 @@
   .spon.on { display: flex; }
 
   #dbg { position: fixed; left: 1vw; top: 1vw; font: 600 1.1vw/1.3 monospace; color: #fca5a5; background: rgba(0,0,0,.65); padding: .4vw .8vw; border-radius: .5vw; display: none; max-width: 70vw; white-space: pre-wrap; }
+
+  /* FOUR / SIX / WICKET: lower left, above the score bar, never in the middle */
+  .evBig { left: 2vw; top: auto; bottom: calc(2.4vh + 12vw); transform: none; transform-origin: left bottom; animation: bnIn .5s cubic-bezier(.2,.9,.3,1) both; }
+  body.top .evBig { bottom: auto; top: calc(2.4vh + 12vw); transform-origin: left top; }
+  .evBig.out { animation: bnOut .45s ease forwards; }
+  .evBig .evBand { padding: .2vw 3vw; }
+  .evBig .evWord { font-size: 4.6vw; }
+  .evBig .evSub { margin-top: .5vw; font-size: 1.4vw; }
+  @keyframes bnIn { from { opacity: 0; transform: translateX(-110%); } to { opacity: 1; transform: none; } }
+  @keyframes bnOut { to { opacity: 0; transform: translateX(-110%); } }
+  /* NEW BATTER: slides fully in from the left, details follow one by one */
+  .evSide.nbs { animation: bnIn .8s cubic-bezier(.2,.9,.3,1) both; }
+  .evSide.nbs.out { animation: bnOut .6s ease forwards; }
+  .evSide.nbs .sdHead { animation: bnIn .6s ease .5s both; }
+  .evSide.nbs .sdFmt, .evSide.nbs .sdGrid { animation: bnIn .6s ease 1s both; }
 </style>
 </head>
 <body>
@@ -1099,7 +1114,7 @@ function evHat(name) {
   return { ms: 4800, html: '<div class="evBig hat"><div class="evBand"><div class="evWord">HAT-TRICK!</div></div><div><div class="evSub">' + U(name) + "<b>3 IN 3 BALLS</b></div></div></div>" + '<div class="evFlash hat"></div>' };
 }
 function evNewBat(name, score) {
-  return { ms: 5000, html: '<div class="evSide"><div class="sdTop">New Batter</div><div class="sdHead"><div><div class="sdName">' + esc(name) + '</div><div class="sdSub">' +
+  return { ms: 9000, html: '<div class="evSide nbs"><div class="sdTop">New Batter</div><div class="sdHead"><div><div class="sdName">' + esc(name) + '</div><div class="sdSub">' +
     esc(score ? "comes in at " + score : "comes to the crease") + "</div></div></div><div style=\"height:.9vw\"></div></div>" };
 }
 function ordinal(n) { const v = n % 100, x = ["th", "st", "nd", "rd"]; return n + (x[(v - 20) % 10] || x[v] || x[0]); }
@@ -1137,7 +1152,7 @@ function evNewBatRich(name, score, pl, teamName) {
     grid = '<span class="sdFmt">' + c.tag + " RECORD</span>" + '<div class="sdGrid">' + box(num(st.matches), "MATCHES") + box(num(st.runs), "RUNS") + box(hs, "BEST") +
       box(avg, "AVG") + box(num(st.fifties), "50s") + box(num(st.centuries), "100s") + "</div>";
   }
-  return { ms: 6000, html: '<div class="evSide"><div class="sdTop">New Batter</div><div class="sdHead">' + sdPhoto(name, pl) +
+  return { ms: 9000, html: '<div class="evSide nbs"><div class="sdTop">New Batter</div><div class="sdHead">' + sdPhoto(name, pl) +
     '<div><div class="sdName">' + esc(name) + '</div><div class="sdSub">' + esc(sub) + "</div></div></div>" + grid + (c ? "" : '<div style="height:.9vw"></div>') + "</div>" };
 }
 function evOver(overNo, runs, wkts, chips, bowler, fig, score) {
