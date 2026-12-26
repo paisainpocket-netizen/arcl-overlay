@@ -127,6 +127,10 @@
   .pv small { font-size: 1.05vw; color: var(--muted); font-weight: 700; margin-left: .25vw; }
   .lab { font-size: .85vw; font-weight: 800; letter-spacing: .2vw; color: var(--gold); margin-bottom: .45vw; }
   .bowl .pv { color: #fff; }
+  /* this-over balls sit in the TOP row of the bowling block (next to the BOWLING label), so the bottom-right corner stays free for a logo */
+  .lab { display: flex; align-items: center; gap: .8vw; }
+  .lab span { flex: none; }
+  .lab .over { margin-top: 0; flex: 1; min-width: 0; }
 
   /* logo (photo / emoji / short code) */
   .badge img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
@@ -284,6 +288,32 @@
   .evR .over { margin-top: .5vw; justify-content: flex-end; }
 
 
+
+  /* ---- LEFT SIDE PANEL (new batter / 50 / 100): stays on the left so the play in the middle is never covered ---- */
+  .evSide { position: absolute; left: 2vw; top: 10vw; width: 25vw; border-radius: 1.2vw; overflow: hidden;
+    background: linear-gradient(180deg, rgba(14,24,52,.98), rgba(5,9,22,.98)); border: .13vw solid rgba(251,191,36,.7);
+    box-shadow: 0 .6vw 2vw rgba(0,0,0,.55); animation: sideIn .5s cubic-bezier(.2,.9,.3,1) both; }
+  .evSide.out { animation: sideOut .45s ease forwards; }
+  @keyframes sideIn { 0% { opacity: 0; transform: translateX(-4vw); } 100% { opacity: 1; transform: none; } }
+  @keyframes sideOut { to { opacity: 0; transform: translateX(-4vw); } }
+  .sdTop { background: linear-gradient(90deg, #fbbf24, #b45309); color: #1a1200; font-weight: 900; letter-spacing: .2vw; font-size: 1.15vw; padding: .45vw 1.2vw; text-transform: uppercase; }
+  .sdTop.blue { background: linear-gradient(90deg, #1d4ed8, #3b82f6); color: #fff; }
+  .sdTop.red { background: linear-gradient(90deg, #991b1b, #dc2626); color: #fff; }
+  .sdHead { display: flex; gap: 1.1vw; padding: 1vw 1.2vw .6vw; align-items: center; }
+  .sdHead .nbPh { width: 6.2vw; height: 6.2vw; font-size: 2.4vw; border-width: .22vw; }
+  .sdName { font-size: 1.9vw; font-weight: 900; line-height: 1.08; text-transform: uppercase; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .sdSub { margin-top: .25vw; font-size: 1vw; font-weight: 700; color: var(--muted); text-transform: uppercase; line-height: 1.25; }
+  .sdFmt { margin: .2vw 1.2vw .5vw; display: inline-block; background: var(--gold); color: #1a1200; font-weight: 900; font-size: .9vw; padding: .15vw .8vw; border-radius: 99vw; letter-spacing: .1vw; }
+  .sdGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5vw; padding: 0 1.2vw 1.1vw; }
+  .sdGrid div { background: rgba(255,255,255,.08); border-radius: .6vw; padding: .45vw .2vw; text-align: center; }
+  .sdGrid b { display: block; font-size: 1.7vw; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .sdGrid span { font-size: .8vw; font-weight: 700; color: var(--muted); letter-spacing: .08vw; }
+  .sdBig { padding: .9vw 1.2vw 0; font-size: 4.4vw; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+  .sdBig small { font-size: 1.6vw; color: var(--gold); margin-left: .5vw; }
+  .sdLine { padding: .5vw 1.2vw 0; font-size: 1.1vw; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05vw; }
+  .sdNth { margin: .8vw 1.2vw 0; display: inline-block; background: linear-gradient(90deg, #fbbf24, #f59e0b); color: #1a1200; font-weight: 900; font-size: 1.5vw; padding: .35vw 1.1vw; border-radius: 99vw; letter-spacing: .08vw; text-transform: uppercase; }
+  .sdFoot { padding: .6vw 1.2vw 1.1vw; font-size: 1vw; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+
   /* ---- NEW BATTER card with photo + career record ---- */
   .evCard.nb { align-items: stretch; padding: 0; overflow: hidden; flex-direction: column; gap: 0; }
   .nbTop { background: linear-gradient(90deg, #fbbf24, #b45309); color: #1a1200; font-weight: 900; letter-spacing: .25vw; font-size: 1.2vw; padding: .45vw 1.5vw; text-transform: uppercase; }
@@ -381,9 +411,8 @@
       <div class="row"><div class="pn" id="b2n">-</div><div class="pv" id="b2v"></div></div>
     </div>
     <div class="cell bowl">
-      <div class="lab">BOWLING</div>
+      <div class="lab"><span>BOWLING</span><div class="over" id="over"></div></div>
       <div class="row"><div class="pn" id="bwn">-</div><div class="pv" id="bwv"></div></div>
-      <div class="over" id="over"></div>
     </div>
   </div>
 </div>
@@ -995,21 +1024,69 @@ function evBoundary(kind, name, stat) {
   return { ms: 2800, html: '<div class="evBig ' + kind + '"><div class="evBand"><div class="evWord">' + (kind === "six" ? "SIX" : "FOUR") + '</div></div>' +
     (name ? '<div><div class="evSub">' + U(name) + (stat ? "<b>" + esc(stat) + "</b>" : "") + "</div></div>" : "") + '</div><div class="evFlash ' + kind + '"></div>' };
 }
+const HOW_NAMES = { bowled: "Bowled", caught: "Caught", lbw: "LBW", runout: "Run out", stumped: "Stumped", hitwicket: "Hit wicket", direct_roof_out: "Roof out", wall_catch: "Wall catch" };
+function prettyHow(h) {
+  const k = String(h || "").trim(); if (!k) return "";
+  const low = k.toLowerCase().replace(/[\s-]/g, "_");
+  return HOW_NAMES[low] || HOW_NAMES[low.replace(/_/g, "")] || (/^[a-z_]+$/.test(low) ? low.replace(/_/g, " ") : k);
+}
 function evWicket(name, stat, how, bowler, score) {
-  const bits = (how ? "<i>" + U(how) + "</i>" : "") + (bowler ? "<i>b " + U(bowler) + "</i>" : "");
-  return { ms: 4200, html: '<div class="evBig wicket"><div class="evBand"><div class="evWord">WICKET!</div></div>' +
+  const low = String(how || "").toLowerCase().replace(/[\s-]/g, "_");
+  const word = low === "direct_roof_out" ? "ROOF OUT!" : low === "wall_catch" ? "WALL CATCH!" : "WICKET!";
+  const ph = prettyHow(how);
+  const bits = (ph ? "<i>" + U(ph) + "</i>" : "") + (bowler ? "<i>b " + U(bowler) + "</i>" : "");
+  return { ms: 4200, html: '<div class="evBig wicket"><div class="evBand"><div class="evWord">' + word + '</div></div>' +
     '<div><div class="evSub">' + U(name) + (stat ? "<b>" + esc(stat) + "</b>" : "") + bits + "</div></div>" +
     (score ? '<div style="margin-top:.8vw"><div class="evSub" style="font-size:1.5vw">' + esc(score) + "</div></div>" : "") + '</div><div class="evFlash wicket"></div>' };
+}
+function evTwo(name) {
+  return { ms: 2600, html: '<div class="evSide"><div class="sdTop">2 Runs</div><div class="sdHead"><div><div class="sdBig" style="padding:0;font-size:3.6vw">2 RUNS</div><div class="sdSub">' +
+    esc(name) + '</div></div></div><div style="height:.4vw"></div></div>' };
+}
+function evExtra(kind, runs) {
+  const nb = kind === "noBall";
+  return { ms: 2600, html: '<div class="evSide"><div class="sdTop ' + (nb ? "red" : "blue") + '">' + (nb ? "No Ball" : "Wide") + '</div><div class="sdHead"><div><div class="sdName">' +
+    (nb ? "No ball" : "Wide ball") + '</div><div class="sdSub">+' + runs + " run" + (runs === 1 ? "" : "s") + (nb ? " \u00b7 free hit next" : "") + '</div></div></div><div style="height:.4vw"></div></div>' };
 }
 function evCard(tag, tagCls, title, line, right, ms) {
   return { ms: ms || 5000, html: '<div class="evCard"><div class="evTag ' + (tagCls || "") + '">' + esc(tag) + '</div><div class="evMain"><div class="evT">' + U(title) +
     '</div><div class="evL">' + esc(line || "") + '</div></div><div class="evR">' + (right || "") + "</div></div>" };
 }
-function evBatMilestone(name, t, runs, balls, fours, sixes) {
+function evBatMilestone(name, t, runs, balls, fours, sixes, pl) {
   const tag = t === 50 ? "FIFTY" : t === 100 ? "CENTURY" : t + " UP";
-  const extra = (typeof fours === "number" ? " \u00b7 " + fours + "x4" : "") + (typeof sixes === "number" ? " \u00b7 " + sixes + "x6" : "");
-  const sr = balls > 0 ? " \u00b7 SR " + ((runs * 100) / balls).toFixed(1) : "";
-  return evCard(tag, "", name, runs + " off " + balls + " balls" + extra + sr, '<div class="big">' + runs + "<small>(" + balls + ")</small></div>", 5500);
+  const extra = [typeof fours === "number" ? fours + "x4" : "", typeof sixes === "number" ? sixes + "x6" : "", balls > 0 ? "SR " + ((runs * 100) / balls).toFixed(1) : ""].filter(Boolean).join("  \u00b7  ");
+  const c = pl ? careerOf(pl) : null;
+  let nth = "", foot = "";
+  if (c && (t === 50 || t === 100)) {
+    const f = num(c.s.fifties), h = num(c.s.centuries);
+    nth = '<div class="sdNth">' + (t === 50 ? ordinal(f + 1) + " fifty" : ordinal(h + 1) + " hundred") + "</div>";
+    foot = '<div class="sdFoot">' + (c.tag === "TEST" ? "Test " : "Career ") + "before today: " + f + (f === 1 ? " fifty" : " fifties") + " \u00b7 " + h + (h === 1 ? " hundred" : " hundreds") + "</div>";
+  }
+  return { ms: 6000, html: '<div class="evSide"><div class="sdTop' + (t >= 100 ? " red" : "") + '">' + esc(tag) + '</div><div class="sdHead">' + sdPhoto(name, pl) +
+    '<div><div class="sdName">' + esc(name) + '</div></div></div><div class="sdBig">' + runs + "<small>(" + balls + ")</small></div>" +
+    '<div class="sdLine">' + esc(extra) + "</div>" + nth + (foot || '<div style="height:.9vw"></div>') + "</div>" };
+}
+function evPressure(name, n) {
+  return { ms: 4000, html: '<div class="evSide"><div class="sdTop red">Under Pressure</div><div class="sdHead"><div><div class="sdName">' + esc(name) +
+    '</div><div class="sdSub">' + n + " dot balls in a row</div></div></div><div style=\"height:.5vw\"></div></div>" };
+}
+function evLast5(runs, wk, fours, sixes, rr, score, fromOv, toOv) {
+  return { ms: 6000, html: '<div class="evSide"><div class="sdTop">Last 5 Overs</div><div class="sdBig">' + runs + "-" + wk + "<small>(" + fromOv + "-" + toOv + " ov)</small></div>" +
+    '<div class="sdLine">Run rate ' + rr + " \u00b7 " + fours + "x4 \u00b7 " + sixes + 'x6</div><div class="sdFoot">Score ' + esc(score) + "</div></div>" };
+}
+function evNewBowler(name, pl, teamName) {
+  const st = pl && pl.stats, f = pl && pl.formatStats || {};
+  const src = f.test && num(f.test.matches) > 0 && num(f.test.oversBowled) > 0 ? { tag: "TEST", s: f.test } : st && num(st.oversBowled) > 0 ? { tag: "CAREER", s: st } : null;
+  let grid = "";
+  if (src) {
+    const b = src.s, best = num(b.bestBowlingWickets) > 0 ? num(b.bestBowlingWickets) + "/" + num(b.bestBowlingRuns) : "-";
+    const eco = num(b.economy) > 0 ? num(b.economy).toFixed(1) : "-";
+    const box = (v, l) => "<div><b>" + esc(v) + "</b><span>" + l + "</span></div>";
+    grid = '<span class="sdFmt">' + src.tag + " BOWLING</span>" + '<div class="sdGrid">' + box(num(b.matches), "MATCHES") + box(num(b.wickets), "WICKETS") + box(best, "BEST") +
+      box(eco, "ECON") + box(num(b.threeWicketHauls), "3W") + box(num(b.fiveWicketHauls), "5W") + "</div>";
+  }
+  return { ms: 6000, html: '<div class="evSide"><div class="sdTop blue">New Bowler</div><div class="sdHead">' + sdPhoto(name, pl) +
+    '<div><div class="sdName">' + esc(name) + '</div><div class="sdSub">' + esc([teamName, "comes into the attack"].filter(Boolean).join(" \u2022 ")) + "</div></div></div>" + grid + (src ? "" : '<div style="height:.9vw"></div>') + "</div>" };
 }
 function evBowlMilestone(name, t, w, r, ov) {
   return evCard(t >= 5 ? "5-WICKET HAUL" : t + " WICKETS", "red", name, w + " wickets for " + r + " runs in " + ov + " overs",
@@ -1022,7 +1099,14 @@ function evHat(name) {
   return { ms: 4800, html: '<div class="evBig hat"><div class="evBand"><div class="evWord">HAT-TRICK!</div></div><div><div class="evSub">' + U(name) + "<b>3 IN 3 BALLS</b></div></div></div>" + '<div class="evFlash hat"></div>' };
 }
 function evNewBat(name, score) {
-  return evCard("NEW BATTER", "blue", name, "comes to the crease" + (score ? " at " + score : ""), "", 4200);
+  return { ms: 5000, html: '<div class="evSide"><div class="sdTop">New Batter</div><div class="sdHead"><div><div class="sdName">' + esc(name) + '</div><div class="sdSub">' +
+    esc(score ? "comes in at " + score : "comes to the crease") + "</div></div></div><div style=\"height:.9vw\"></div></div>" };
+}
+function ordinal(n) { const v = n % 100, x = ["th", "st", "nd", "rd"]; return n + (x[(v - 20) % 10] || x[v] || x[0]); }
+function sdPhoto(name, pl) {
+  const av = pl && typeof pl.avatar === "string" && pl.avatar.indexOf("data:") === 0 ? pl.avatar : "";
+  const ini = esc(String(name || "?").trim().split(/\s+/).map((w) => w.charAt(0)).join("").slice(0, 2).toUpperCase());
+  return av ? '<div class="nbPh" style="background-image:url(' + "'" + av + "'" + ')"></div>' : '<div class="nbPh">' + ini + "</div>";
 }
 // ---- player profile (photo + career record) : read once per player, then cached. Never written. ----
 let PLAYER_GET = null;                       // set in start() once Firestore is ready
@@ -1043,20 +1127,18 @@ function careerOf(pl) {
 function evNewBatRich(name, score, pl, teamName) {
   const c = careerOf(pl), av = pl && typeof pl.avatar === "string" && pl.avatar.indexOf("data:") === 0 ? pl.avatar : "";
   if (!c && !av) return evNewBat(name, score);
-  const ini = esc(String(name || "?").trim().split(/\s+/).map((w) => w.charAt(0)).join("").slice(0, 2).toUpperCase());
-  const ph = av ? '<div class="nbPh" style="background-image:url(' + "'" + av + "'" + ')"></div>' : '<div class="nbPh">' + ini + "</div>";
   const hand = pl && pl.battingStyle ? String(pl.battingStyle) : "";
-  const sub = [teamName, hand, score ? "comes in at " + score : ""].filter(Boolean).join("  \u2022  ");
+  const sub = [teamName, hand, score ? "comes in at " + score : ""].filter(Boolean).join(" \u2022 ");
   let grid = "";
   if (c) {
-    const s = c.s, hs = num(s.highestScore) + (s.highestScoreNotOut ? "*" : "");
-    const avg = num(s.battingAverage) > 0 ? num(s.battingAverage).toFixed(1) : "-";
+    const st = c.s, hs = num(st.highestScore) + (st.highestScoreNotOut ? "*" : "");
+    const avg = num(st.battingAverage) > 0 ? num(st.battingAverage).toFixed(1) : "-";
     const box = (v, l) => "<div><b>" + esc(v) + "</b><span>" + l + "</span></div>";
-    grid = '<span class="nbFmt">' + c.tag + " RECORD</span>" + '<div class="nbGrid">' + box(num(s.matches), "MATCHES") + box(num(s.runs), "RUNS") + box(hs, "BEST") +
-      box(avg, "AVG") + box(num(s.fifties), "50s") + box(num(s.centuries), "100s") + "</div>";
+    grid = '<span class="sdFmt">' + c.tag + " RECORD</span>" + '<div class="sdGrid">' + box(num(st.matches), "MATCHES") + box(num(st.runs), "RUNS") + box(hs, "BEST") +
+      box(avg, "AVG") + box(num(st.fifties), "50s") + box(num(st.centuries), "100s") + "</div>";
   }
-  return { ms: 6000, html: '<div class="evCard nb"><div class="nbTop">New Batter</div><div class="nbBody">' + ph +
-    '<div class="nbInfo"><div class="nbName">' + esc(name) + '</div><div class="nbSub">' + esc(sub) + "</div>" + grid + "</div></div></div>" };
+  return { ms: 6000, html: '<div class="evSide"><div class="sdTop">New Batter</div><div class="sdHead">' + sdPhoto(name, pl) +
+    '<div><div class="sdName">' + esc(name) + '</div><div class="sdSub">' + esc(sub) + "</div></div></div>" + grid + (c ? "" : '<div style="height:.9vw"></div>') + "</div>" };
 }
 function evOver(overNo, runs, wkts, chips, bowler, fig, score) {
   return evCard(runs >= 15 ? "BIG OVER" : runs === 0 ? "MAIDEN" : "OVER " + overNo, runs >= 15 ? "red" : runs === 0 ? "blue" : "", (runs === 0 ? "MAIDEN OVER" : runs + " RUNS") + (wkts ? " \u00b7 " + wkts + " WKT" : ""), (bowler ? bowler + "  " + fig + "  \u00b7  " : "") + "SCORE " + score,
@@ -1111,6 +1193,7 @@ function partnership(inn) {
 
 let trk = null, LATEST = null;
 const LIVE_SEEN = {}, VICTORY_DONE = {};
+let PENDING_BW = null;        // new bowler waiting for his first ball
 let PENDING_NB = null;        // new batter waiting for his first ball
 function detectEvents(m, inn, n) {
   LATEST = { m, inn, n };
@@ -1120,12 +1203,15 @@ function detectEvents(m, inn, n) {
   const bat = {}, bowl = {};
   Object.keys(inn.battingStats || {}).forEach((id) => { bat[id] = num(inn.battingStats[id].runs); });
   Object.keys(inn.bowlingStats || {}).forEach((id) => { bowl[id] = num(inn.bowlingStats[id].wickets); });
-  const cur = { key, bl: balls.length, wk: num(inn.totalWickets), ov: num(inn.oversCompleted), bc: num(inn.ballsInCurrentOver),
+  const bb = {};
+  Object.keys(inn.bowlingStats || {}).forEach((id) => { const q = inn.bowlingStats[id]; bb[id] = num(q.overs) * 6 + num(q.balls); });
+  const cur = { key, bb, bl: balls.length, wk: num(inn.totalWickets), ov: num(inn.oversCompleted), bc: num(inn.ballsInCurrentOver),
     pair, bat, bowl, bowler: m.currentBowlerId || "", awaitNew: false, fh: !!m.isFreeHit, pr: partnership(inn).runs };
   const p = trk; trk = cur;
   if (!p || p.key !== key) return;                       // first snapshot / new innings: nothing to announce
 
   const score = num(inn.totalRuns) + "-" + cur.wk;
+  const fowTxt = ordinal(cur.wk) + " WICKET \u00b7 PARTNERSHIP " + num(p.pr);
   const bst = (id) => (inn.battingStats && inn.battingStats[id]) || {};
   let wicketShown = false;
   if (cur.fh && !p.fh) pushEvent(evFreeHit());
@@ -1140,7 +1226,7 @@ function detectEvents(m, inn, n) {
       const s = bst(outId);
       const how = [b.wicketType, b.dismissalType, b.dismissal, b.howOut, s.dismissal, s.howOut, s.outDesc].find((v) => typeof v === "string" && v.trim());
       const wkk = wkKind(b, how), outFull = playerName(m, outId, inn), bwFull = playerName(m, p.bowler, inn), trn = num(inn.totalRuns);
-      pushEvent(withSound(evWicket(short(playerName(m, outId, inn)), num(s.runs) + " (" + num(s.balls) + ")", how || "", short(playerName(m, p.bowler, inn)), score),
+      pushEvent(withSound(evWicket(short(playerName(m, outId, inn)), num(s.runs) + " (" + num(s.balls) + ")", how || "", short(playerName(m, p.bowler, inn)), score + "  \u00b7  " + fowTxt),
         wkk === "direct_roof_out" ? "roof" : "wicket",
         sayLine((L) => generateCommentary({ isWicket: true, wicketType: wkk }, outFull, bwFull, trn, cur.wk, L))));
       wicketShown = true;
@@ -1152,6 +1238,19 @@ function detectEvents(m, inn, n) {
       const s = bst(p.pair[0]); const sixN = playerName(m, p.pair[0], inn); pushEvent(withSound(evBoundary("six", short(sixN), p.pair[0] ? num(s.runs) + " (" + num(s.balls) + ")" : ""), "six", sayLine((L) => generateCommentary({ isSix: true, runsBat: 6 }, sixN, "", 0, 0, L))));
     } else if (bt === 4 || b.isFour) {
       const s = bst(p.pair[0]); const fourN = playerName(m, p.pair[0], inn); pushEvent(withSound(evBoundary("four", short(fourN), p.pair[0] ? num(s.runs) + " (" + num(s.balls) + ")" : ""), "four", sayLine((L) => generateCommentary({ isFour: true, runsBat: 4 }, fourN, "", 0, 0, L))));
+    } else if (b.extraType === "wide" || b.extraType === "noBall") {
+      pushEvent(evExtra(b.extraType, bt + num(b.extraRuns)));
+    } else if (bt === 2 && !num(b.extraRuns)) {
+      pushEvent(evTwo(short(playerName(m, b.strikerId || p.pair[0], inn))));
+    } else if (bt === 0 && !num(b.extraRuns) && b.extraType !== "wide" && b.extraType !== "noBall") {
+      const sid = b.strikerId || p.pair[0]; let nd = 0;
+      for (let i = balls.length - 1; i >= 0; i--) {
+        const x = balls[i];
+        if ((x.strikerId || "") !== sid) continue;
+        if (x.extraType === "wide") continue;
+        if (num(x.runsBat) === 0 && !num(x.extraRuns) && !x.isWicket) nd++; else break;
+      }
+      if (sid && (nd === 3 || nd === 6)) { const dn = playerName(m, sid, inn); pushEvent(withSound(evPressure(short(dn), nd), null, nd === 3 ? sayLine((L) => getPressureBatsmanText(dn, L)) : null)); }
     }
   }
   if (!wicketShown && cur.wk > p.wk) {                   // wicket without a ball record: still announce it
@@ -1164,10 +1263,10 @@ function detectEvents(m, inn, n) {
   Object.keys(bat).forEach((id) => {
     const before = p.bat[id] || 0, now = bat[id], s = bst(id);
     const t = [200, 150, 100, 50, 24].find((x) => before < x && now >= x);
-    if (t) { const mn = playerName(m, id, inn);
-      pushEvent(withSound(evBatMilestone(short(mn), t, now, num(s.balls),
-        typeof s.fours === "number" ? s.fours : undefined, typeof s.sixes === "number" ? s.sixes : undefined), null,
-        t === 50 ? sayLine((L) => getFiftyText(mn, L)) : t === 100 ? sayLine((L) => getHundredText(mn, L)) : null)); }
+    if (t) { const mn = playerName(m, id, inn), fo = typeof s.fours === "number" ? s.fours : undefined, sx = typeof s.sixes === "number" ? s.sixes : undefined, bl = num(s.balls);
+      const say = t === 50 ? sayLine((L) => getFiftyText(mn, L)) : t === 100 ? sayLine((L) => getHundredText(mn, L)) : null;
+      const go = (pl) => { if (!LATEST || mkey(LATEST.m) + "#" + LATEST.n !== key) return; pushEvent(withSound(evBatMilestone(short(mn), t, now, bl, fo, sx, pl), null, say)); };
+      if (t === 50 || t === 100) getPlayerDoc(id).then(go).catch(() => go(null)); else go(null); }
   });
   // --- partnership card: every 20 runs of the same partnership (no wicket in between) ---
   if (cur.wk === p.wk && cur.pr >= 20 && Math.floor(cur.pr / 20) > Math.floor((p.pr || 0) / 20)) {
@@ -1206,6 +1305,19 @@ function detectEvents(m, inn, n) {
   }
   cur.awaitNew = waiting;
 
+  // --- new bowler (only a bowler who has not bowled yet in this innings; shown when his first ball is bowled) ---
+  if (cur.bowler && cur.bowler !== p.bowler && !(p.bb[cur.bowler] > 0)) PENDING_BW = { key, id: cur.bowler, baseBl: cur.bl };
+  else if (PENDING_BW && PENDING_BW.key === key && cur.bowler !== PENDING_BW.id) PENDING_BW = null;
+  if (PENDING_BW && PENDING_BW.key === key && cur.bl > PENDING_BW.baseBl && cur.bowler === PENDING_BW.id) {
+    const bid = PENDING_BW.id; PENDING_BW = null;
+    const bn = short(playerName(m, bid, inn));
+    const bteam = (m.teamA && m.teamB) ? ((inn.teamName && inn.teamName === m.teamA.name) ? (m.teamB.name || "") : (m.teamA.name || "")) : "";
+    getPlayerDoc(bid).then((pl) => {
+      if (!LATEST || mkey(LATEST.m) + "#" + LATEST.n !== key) return;
+      pushEvent(evNewBowler(bn, pl, bteam));
+    }).catch(() => {});
+  }
+
   // --- end of an over ---
   if (m.status === "live" && cur.ov > p.ov && cur.bc === 0 && cur.bl >= p.bl) {
     const list = balls.filter((b) => num(b.overNumber) === cur.ov - 1);
@@ -1217,6 +1329,13 @@ function detectEvents(m, inn, n) {
       bw ? num(bw.wickets) + "-" + num(bw.runs) + " (" + num(bw.overs) + "." + num(bw.balls) + ")" : "", score), "over",
       runs === 0 && list.length >= 6 ? sayLine((L) => getMaidenOverText(ovBowler, L)) : null));
     if (cur.ov % CHASE_EVERY === 0) { const c = chaseCard(m, inn, n); if (c) pushEvent(c); }
+    const mo = num(m.totalOvers) || num(m.settings && m.settings.maxOvers), isT = (m.matchFormat === "test") || (m.settings && m.settings.matchFormat === "test");
+    if (!isT && mo >= 10 && cur.ov >= 5 && cur.ov % 5 === 0 && cur.ov < mo) {            // every 5 overs: how the last 5 went
+      const l5 = balls.filter((b) => num(b.overNumber) >= cur.ov - 5 && num(b.overNumber) < cur.ov);
+      const r5 = l5.reduce((a, b) => a + num(b.runsBat) + num(b.extraRuns), 0), w5 = l5.filter((b) => b.isWicket).length;
+      const f5 = l5.filter((b) => b.isFour || num(b.runsBat) === 4).length, s5 = l5.filter((b) => b.isSix || num(b.runsBat) === 6).length;
+      pushEvent(evLast5(r5, w5, f5, s5, (r5 / 5).toFixed(1), score, cur.ov - 4, cur.ov));
+    }
   }
 }
 
@@ -1685,8 +1804,18 @@ if (DEMO) {
   const evDemos = {
     evfour: () => evBoundary("four", "Simranjit Singh", "38 (37)"),
     evsix: () => evBoundary("six", "Lucky Kumar", "22 (7)"),
-    evwkt: () => evWicket("Simranjit Singh", "34 (36)", "c Lucky K", "Karanveer S", "82-6"),
-    evfifty: () => evBatMilestone("Simranjit Singh", 50, 52, 31, 4, 3),
+    evwkt: () => evWicket("Simranjit Singh", "34 (36)", "c Lucky K", "Karanveer S", "82-6  \u00b7  6TH WICKET \u00b7 PARTNERSHIP 24"),
+    evnewbowl: () => evNewBowler("Karanveer S", { stats: { matches: 22, oversBowled: 48, wickets: 31, bestBowlingWickets: 4, bestBowlingRuns: 17, economy: 7.4, threeWicketHauls: 3, fiveWicketHauls: 0 } }, "Sajan Lion"),
+    evlast5: () => evLast5(48, 1, 5, 2, "9.6", "82-5", 6, 10),
+    evpress: () => evPressure("Simranjit S", 3),
+    evtwo: () => evTwo("Simranjit S"),
+    evwide: () => evExtra("wide", 1),
+    evnoball: () => evExtra("noBall", 1),
+    evroof: () => evWicket("Prince Verma", "12 (7)", "direct_roof_out", "Karanveer S", "82-6  \u00b7  6TH WICKET \u00b7 PARTNERSHIP 24"),
+    evwall: () => evWicket("Prince Verma", "12 (7)", "wall_catch", "Karanveer S", "82-6  \u00b7  6TH WICKET \u00b7 PARTNERSHIP 24"),
+    evfifty: () => evBatMilestone("Simranjit Singh", 50, 52, 31, 4, 3, { stats: { matches: 22, fifties: 3, centuries: 1 } }),
+    evhundred: () => evBatMilestone("Simranjit Singh", 100, 101, 58, 9, 5, { stats: { matches: 22, fifties: 3, centuries: 1 } }),
+    evnewrich: () => evNewBatRich("Prince Verma", "82-5", { battingStyle: "Right hand", stats: { matches: 22, runs: 641, highestScore: 74, battingAverage: 31.4, fifties: 3, centuries: 1 } }, "Vicky Hunters"),
     evhaul: () => evBowlMilestone("Karanveer Singh", 3, 3, 18, "2.3"),
     evnew: () => evNewBat("Prince Verma", "82-5"),
     evover: () => evOver(9, 12, 1, chipHtml(balls(8, [{ r: 4 }, { r: 1 }, { w: true }, { x: "wide", e: 1 }, { r: 6 }, { r: 0 }, { r: 1 }])), "Karanveer S", "3-18 (2.0)", "82-5"),
